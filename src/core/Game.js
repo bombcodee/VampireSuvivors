@@ -33,6 +33,7 @@ import { DebugMode } from './DebugMode.js';
 import { SoundManager } from './SoundManager.js';
 import { ParticlePool } from '../effects/ParticlePool.js';
 import { ScreenEffects } from '../effects/ScreenEffects.js';
+import { StageDecor } from '../effects/StageDecor.js';
 import { ErrorGuard } from '../utils/ErrorGuard.js';
 
 /**
@@ -117,6 +118,7 @@ export class Game {
         // ===== VFX =====
         this.particles = new ParticlePool();
         this.screenFx = new ScreenEffects();
+        this.stageDecor = new StageDecor();   // 맵 소품(장식) 스캐터
 
         // ===== 사운드 =====
         this.sound = new SoundManager();
@@ -621,6 +623,9 @@ export class Game {
     _renderGame() {
         // 배경 격자
         this._renderBackground();
+
+        // 맵 소품(장식) — 배경 위, 엔티티 아래
+        this.stageDecor.render(this.ctx, this.camera, this.width, this.height);
 
         // 무기 이펙트 렌더 (갈릭 범위, 채찍 호 등)
         ErrorGuard.safeLoopRender(this.player.weapons, (weapon) => {

@@ -60,6 +60,20 @@ export const SPRITE = {
     },
 };
 
+// ===== 맵 소품(장식) 설정 =====
+// 무한 월드에 결정론적 스캐터로 배치 (셀 해시). 순수 장식(충돌 없음).
+export const DECOR = {
+    CELL_SIZE: 260,         // 소품 배치 격자 크기 (작을수록 촘촘)
+    DENSITY: 0.42,          // 셀당 소품이 있을 확률 (0~1)
+    PROPS: [
+        // size = 월드 기준 높이(px). ground=true면 바닥 데칼(평평, 그림자 없음)
+        { src: 'assets/props/torch.png',     size: 90, weight: 3, ground: false },
+        { src: 'assets/props/statue.png',    size: 84, weight: 2, ground: false },
+        { src: 'assets/props/grave.png',     size: 60, weight: 3, ground: false },
+        { src: 'assets/props/pentagram.png', size: 150, weight: 1, ground: true, alpha: 0.8 },
+    ],
+};
+
 // ===== 적(Enemy) 설정 =====
 export const ENEMY = {
     // 기본 적 (박쥐)
