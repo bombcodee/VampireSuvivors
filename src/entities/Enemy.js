@@ -5,7 +5,8 @@
  * - 오브젝트 풀에서 재사용된다
  */
 import { normalize } from '../utils/MathUtils.js';
-import { GOLD, HIT_GLOW } from '../data/config.js';
+import { GOLD, HIT_GLOW, SPRITE } from '../data/config.js';
+import { Sprite } from '../utils/Sprite.js';
 
 export class Enemy {
     constructor() {
@@ -35,6 +36,10 @@ export class Enemy {
         this._glowTimer = 0;        // 글로우 남은 시간
         this._glowColor = '#ffffff'; // 글로우 색상 (무기에 따라 변경)
         this._lastHitColor = null;  // 마지막 피격 색상 (사망 파티클용)
+
+        // ===== 스프라이트 렌더용 =====
+        this.facingRight = true;    // 바라보는 방향 (좌우 반전용)
+        this._animTime = 0;         // 애니메이션 시간 (들썩임용)
     }
 
     /**
@@ -93,6 +98,10 @@ export class Enemy {
             this.y += dir.y * this.speed * dt;
         }
 
+        // 바라보는 방향 (플레이어 쪽) + 애니 시간
+        this.facingRight = playerX >= this.x;
+        this._animTime += dt;
+
         // 피격 플래시 타이머 감소
         if (this.flashTimer > 0) {
             this.flashTimer -= dt;
@@ -138,31 +147,39 @@ export class Enemy {
             ctx.globalAlpha = 1;
         }
 
-        // 피격 시 흰색 플래시
-        if (this.flashTimer > 0) {
-            ctx.fillStyle = '#ffffff';
-        } else {
-            ctx.fillStyle = this.color;
+        // ===== 스프라이트 or 원(폴백) =====
+        const sp = SPRITE.ENEMY[this.type];
+        const sprite = sp ? Sprite.get(sp.src) : null;
+        const footY = screen.y + this.radius * SPRITE.ENEMY_FOOT_MUL;
+        const spriteH = sp ? this.radius * sp.heightMul : 0;
+        const bob = Math.sin(this._animTime * SPRITE.BOB_SPEED) * SPRITE.BOB_AMPLITUDE;
+
+        const drawn = sprite && sprite.draw(ctx, screen.x, footY, {
+            height: spriteH,
+            flip: !this.facingRight,
+            bob,
+            flash: this.flashTimer > 0 ? 0.85 : 0,
+        });
+
+        // 폴백: 원 (+ 보스 테두리)
+        if (!drawn) {
+            ctx.fillStyle = this.flashTimer > 0 ? '#ffffff' : this.color;
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+            if (this.type === 'BOSS') {
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
         }
 
-        // 몸체 (원)
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, this.radius, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 보스는 테두리 추가
-        if (this.type === 'BOSS') {
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-        }
-
-        // 체력바 (보스이거나 HP가 풀이 아닐 때)
+        // 체력바 (보스이거나 HP가 풀이 아닐 때) — 스프라이트면 머리 위로
         if (this.type === 'BOSS' || this.hp < this.maxHp) {
             const barWidth = this.radius * 2;
             const barHeight = 3;
             const barX = screen.x - barWidth / 2;
-            const barY = screen.y - this.radius - 8;
+            const barY = drawn ? (footY - spriteH - 6) : (screen.y - this.radius - 8);
             const hpRatio = this.hp / this.maxHp;
 
             // 배경 (회색)

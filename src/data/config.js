@@ -47,10 +47,17 @@ export const CHARACTERS = {
 export const SPRITE = {
     PLAYER_HEIGHT_MUL: 5.2,     // 플레이어 스프라이트 높이 = radius × 이 값 (키움: 4.2→5.2)
     PLAYER_FOOT_MUL: 0.5,       // 발 위치 = 중심 y + radius × 이 값 (아래로)
-    ENEMY_HEIGHT_MUL: 3.8,      // 적 스프라이트 높이 배수
     ENEMY_FOOT_MUL: 0.5,
     BOB_AMPLITUDE: 1.2,         // 걷기 들썩임 높이(px) — 둥둥 느낌 완화 (2.5→1.2)
     BOB_SPEED: 9,               // 들썩임 속도 (11→9)
+
+    // 적 종류별 스프라이트 (종횡비가 달라서 높이 배수를 개별 지정)
+    // 없는 종류(SKELETON/BOSS 등)는 기존 원으로 폴백
+    ENEMY: {
+        BAT:      { src: 'assets/enemies/bat.png',      heightMul: 2.4 },  // 날개가 넓어 작게
+        ZOMBIE:   { src: 'assets/enemies/zombie.png',   heightMul: 4.0 },
+        SKELETON: { src: 'assets/enemies/skeleton.png', heightMul: 4.2 },  // 검 든 전사, 좀 큼
+    },
 };
 
 // ===== 적(Enemy) 설정 =====
