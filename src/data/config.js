@@ -626,8 +626,8 @@ export const GAME = {
         // A: 텍스처 스크롤 (구름 질감)
         FOG_TEX_SRC: 'assets/effects/fog.png',
         FOG_TEX_SIZE: 620,            // 화면에 그릴 타일 크기(px)
-        FOG_TEX_ALPHA: 0.20,          // 각 겹 투명도 (진하게: ↑)
-        FOG_TEX_SCROLL: 22,           // 스크롤 속도(px/s)
+        FOG_TEX_ALPHA: 0.11,          // 각 겹 투명도 (진하게: ↑)
+        FOG_TEX_SCROLL: 47,           // 스크롤 속도(px/s)
         TINT: 'rgba(40, 20, 60, 0.06)', // 전체 보라빛 틴트
     },
 };
