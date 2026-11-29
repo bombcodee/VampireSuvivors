@@ -5,8 +5,9 @@
  * - 무기를 장착하고 자동으로 공격
  * - 경험치를 모아 레벨업
  */
-import { PLAYER, CHARACTERS, LIFESTEAL_VFX } from '../data/config.js';
+import { PLAYER, CHARACTERS, LIFESTEAL_VFX, SPRITE } from '../data/config.js';
 import { ErrorGuard } from '../utils/ErrorGuard.js';
+import { Sprite } from '../utils/Sprite.js';
 
 export class Player {
     /**
@@ -64,6 +65,8 @@ export class Player {
 
         // ===== 렌더링 =====
         this.facingRight = true;    // 바라보는 방향 (스프라이트 반전용)
+        this._animTime = 0;         // 애니메이션 시간 (걷기 들썩임용)
+        this._isMoving = false;     // 이번 프레임 이동 여부
         this.flashTimer = 0;        // 피격 시 깜빡임 타이머
 
         // ===== 활성 상태 =====
@@ -175,30 +178,43 @@ export class Player {
 
         ctx.save();
 
-        // 피격 직후 흰색 플래시
-        if (this.flashTimer > 0) {
+        // ===== 스프라이트 렌더 (있으면) =====
+        const spriteSrc = CHARACTERS[this.characterId] && CHARACTERS[this.characterId].GAME_SPRITE;
+        const sprite = spriteSrc ? Sprite.get(spriteSrc) : null;
+        const footY = screen.y + this.radius * SPRITE.PLAYER_FOOT_MUL;
+        const bob = this._isMoving
+            ? Math.sin(this._animTime * SPRITE.BOB_SPEED) * SPRITE.BOB_AMPLITUDE
+            : 0;
+
+        const drawn = sprite && sprite.draw(ctx, screen.x, footY, {
+            height: this.radius * SPRITE.PLAYER_HEIGHT_MUL,
+            flip: !this.facingRight,         // 기본 그림이 오른쪽 기준 → 왼쪽 볼 때 반전
+            bob,
+            flash: this.flashTimer > 0 ? 0.8 : 0,
+        });
+
+        // ===== 폴백: 원 + 눈 (스프라이트 로딩 전/실패) =====
+        if (!drawn) {
+            if (this.flashTimer > 0) {
+                ctx.fillStyle = '#ffffff';
+            } else {
+                ctx.fillStyle = this.color || PLAYER.COLOR;
+            }
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            const eyeOffsetX = this.facingRight ? 5 : -5;
             ctx.fillStyle = '#ffffff';
-        } else {
-            ctx.fillStyle = this.color || PLAYER.COLOR;
+            ctx.beginPath();
+            ctx.arc(screen.x + eyeOffsetX, screen.y - 3, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#1a1a2e';
+            ctx.beginPath();
+            ctx.arc(screen.x + eyeOffsetX + (this.facingRight ? 1 : -1), screen.y - 3, 2, 0, Math.PI * 2);
+            ctx.fill();
         }
-
-        // 몸체 (원)
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, this.radius, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 눈 (바라보는 방향 표시)
-        const eyeOffsetX = this.facingRight ? 5 : -5;
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(screen.x + eyeOffsetX, screen.y - 3, 4, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 눈동자
-        ctx.fillStyle = '#1a1a2e';
-        ctx.beginPath();
-        ctx.arc(screen.x + eyeOffsetX + (this.facingRight ? 1 : -1), screen.y - 3, 2, 0, Math.PI * 2);
-        ctx.fill();
 
         ctx.restore();
     }
@@ -353,6 +369,10 @@ export class Player {
         if (dir.x !== 0) {
             this.facingRight = dir.x > 0;
         }
+
+        // 이동 상태 + 애니메이션 시간 (걷기 들썩임용)
+        this._isMoving = (dir.x !== 0 || dir.y !== 0);
+        if (this._isMoving) this._animTime += dt;
 
         // 위치 업데이트 (속도 × 방향 × 시간)
         this.x += dir.x * this.speed * dt;

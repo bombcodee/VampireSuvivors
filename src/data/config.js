@@ -29,6 +29,7 @@ export const CHARACTERS = {
         BONUS: { stat: 'expMultiplier', value: 0.1 },
         START_WEAPON: 'MAGIC_WAND',
         PORTRAIT: 'assets/characters/elyssa_portrait.png',  // 선택 화면 일러스트
+        GAME_SPRITE: 'assets/characters/elyssa_game.png',   // 인게임 스프라이트
     },
     RAVEN: {
         NAME: '레이븐',
@@ -38,7 +39,18 @@ export const CHARACTERS = {
         BONUS: { stat: 'damageMultiplier', value: 0.1 },
         START_WEAPON: 'MAGIC_WAND',
         PORTRAIT: 'assets/characters/raven_portrait.png',   // 선택 화면 일러스트
+        GAME_SPRITE: 'assets/characters/raven_game.png',    // 인게임 스프라이트
     },
+};
+
+// ===== 스프라이트 렌더 설정 =====
+export const SPRITE = {
+    PLAYER_HEIGHT_MUL: 5.2,     // 플레이어 스프라이트 높이 = radius × 이 값 (키움: 4.2→5.2)
+    PLAYER_FOOT_MUL: 0.5,       // 발 위치 = 중심 y + radius × 이 값 (아래로)
+    ENEMY_HEIGHT_MUL: 3.8,      // 적 스프라이트 높이 배수
+    ENEMY_FOOT_MUL: 0.5,
+    BOB_AMPLITUDE: 1.2,         // 걷기 들썩임 높이(px) — 둥둥 느낌 완화 (2.5→1.2)
+    BOB_SPEED: 9,               // 들썩임 속도 (11→9)
 };
 
 // ===== 적(Enemy) 설정 =====
