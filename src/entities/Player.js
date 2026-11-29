@@ -35,7 +35,7 @@ export class Player {
         this.goldMultiplier = 1.0;          // 골드 획득 배율 (영구 업그레이드)
 
         // ===== 캐릭터 =====
-        this.characterId = 'ANTONIO';       // 선택된 캐릭터 ID
+        this.characterId = 'ELYSSA';        // 선택된 캐릭터 ID (기본값)
 
         // ===== 무기 =====
         this.weapons = [];  // 장착된 무기 배열

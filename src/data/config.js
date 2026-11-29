@@ -21,26 +21,23 @@ export const PLAYER = {
 
 // ===== 캐릭터 설정 =====
 export const CHARACTERS = {
-    ANTONIO: {
-        NAME: 'Antonio',
-        DESCRIPTION: '공격력 +10%',
-        COLOR: '#4fc3f7',       // 하늘색
-        BONUS: { stat: 'damageMultiplier', value: 0.1 },
-        START_WEAPON: 'MAGIC_WAND',
-    },
-    IMELDA: {
-        NAME: 'Imelda',
+    ELYSSA: {
+        NAME: '엘리사',
         DESCRIPTION: '경험치 +10%',
-        COLOR: '#ce93d8',       // 보라색
+        SUBTITLE: '금지된 지식으로 뱀파이어를 사냥하는 마법사',
+        COLOR: '#ce93d8',       // 보라색 (폴백용)
         BONUS: { stat: 'expMultiplier', value: 0.1 },
         START_WEAPON: 'MAGIC_WAND',
+        PORTRAIT: 'assets/characters/elyssa_portrait.png',  // 선택 화면 일러스트
     },
-    PASQUALINA: {
-        NAME: 'Pasqualina',
-        DESCRIPTION: '투사체 속도 +10%',
-        COLOR: '#ffab91',       // 연한 주황
-        BONUS: { stat: 'projSpeedMultiplier', value: 0.1 },
-        START_WEAPON: 'KNIFE',
+    RAVEN: {
+        NAME: '레이븐',
+        DESCRIPTION: '공격력 +10%',
+        SUBTITLE: '피와 어둠의 힘으로 적을 압도하는 뱀파이어',
+        COLOR: '#ef5350',       // 빨간색 (폴백용)
+        BONUS: { stat: 'damageMultiplier', value: 0.1 },
+        START_WEAPON: 'MAGIC_WAND',
+        PORTRAIT: 'assets/characters/raven_portrait.png',   // 선택 화면 일러스트
     },
 };
 
