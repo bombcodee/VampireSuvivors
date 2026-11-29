@@ -687,10 +687,26 @@ export class Game {
         ctx.fillStyle = vg;
         ctx.fillRect(0, 0, w, h);
 
-        // 2) 옅은 안개 (느리게 흐르는 미스트 2겹)
+        // 2) 안개 (texture=구름 텍스처 기본 / haze=단순 색 그라데이션)
+        if (atm.FOG_MODE === 'haze') {
+            this._renderFogHaze(atm, w, h);
+        } else {
+            this._renderFogTexture(atm, w, h);  // 기본: 월드고정 구름 텍스처(A)
+        }
+
+        // 3) 컬러 그레이드 (전체 옅은 보라빛 틴트)
+        ctx.fillStyle = atm.TINT;
+        ctx.fillRect(0, 0, w, h);
+    }
+
+    /**
+     * 안개 - haze: 큰 원형 그라데이션이 천천히 움직이는 색 보정
+     */
+    _renderFogHaze(atm, w, h) {
+        const ctx = this.ctx;
         const t = this.gameTime * atm.FOG_SPEED;
-        const fogLayers = atm.FOG_LAYERS || 2;
-        for (let i = 0; i < fogLayers; i++) {
+        const layers = atm.FOG_LAYERS || 2;
+        for (let i = 0; i < layers; i++) {
             const fx = (Math.sin(t + i * 2.1) * 0.5 + 0.5) * w;
             const fy = (Math.cos(t * 0.7 + i * 3.3) * 0.5 + 0.5) * h;
             const fr = Math.max(w, h) * 0.55;
@@ -700,10 +716,55 @@ export class Game {
             ctx.fillStyle = fg;
             ctx.fillRect(0, 0, w, h);
         }
+    }
 
-        // 3) 컬러 그레이드 (전체 옅은 보라빛 틴트)
-        ctx.fillStyle = atm.TINT;
-        ctx.fillRect(0, 0, w, h);
+    /**
+     * 안개 - A(texture): 구름 질감 텍스처를 2겹으로 서로 다른 속도로 흘려보냄
+     */
+    _renderFogTexture(atm, w, h) {
+        const ctx = this.ctx;
+
+        // 지연 로딩
+        if (this._fogTex === undefined) {
+            this._fogTex = new Image();
+            this._fogTexReady = false;
+            this._fogTex.onload = () => { this._fogTexReady = true; };
+            this._fogTex.onerror = () => { this._fogTex = null; };
+            this._fogTex.src = atm.FOG_TEX_SRC;
+        }
+        if (!this._fogTex || !this._fogTexReady) {
+            this._renderFogHaze(atm, w, h);  // 로딩 전엔 haze 폴백
+            return;
+        }
+
+        const img = this._fogTex;
+        const size = atm.FOG_TEX_SIZE;
+        const t = this.gameTime;
+        const camX = this.camera.x;
+        const camY = this.camera.y;
+
+        ctx.save();
+        // 2겹: 카메라(월드)에 붙어서 따라옴 + 자체 드리프트 + 알파 맥동(피어오름)
+        const dirs = [
+            { sx: 1, sy: 0.35, s: 1, ph: 0 },
+            { sx: -0.7, sy: 0.5, s: 0.55, ph: Math.PI },
+        ];
+        for (const d of dirs) {
+            const spd = atm.FOG_TEX_SCROLL * d.s;
+            // 월드 고정(camX/Y) + 시간 드리프트 → 안개가 바닥에 붙어있되 천천히 흐름
+            const worldX = camX + t * spd * d.sx;
+            const worldY = camY + t * spd * d.sy;
+            const ox = -(((worldX % size) + size) % size);
+            const oy = -(((worldY % size) + size) % size);
+            // 피어오르는 느낌: 레이어별 알파 맥동 (서로 반대 위상)
+            ctx.globalAlpha = atm.FOG_TEX_ALPHA * (0.72 + 0.28 * Math.sin(t * 0.3 + d.ph));
+            for (let x = ox; x < w; x += size) {
+                for (let y = oy; y < h; y += size) {
+                    ctx.drawImage(img, x, y, size, size);
+                }
+            }
+        }
+        ctx.restore();
     }
 
     /**

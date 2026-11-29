@@ -617,10 +617,17 @@ export const GAME = {
         VIGNETTE_INNER: 0.26,         // 투명 영역 반경 비율 (작을수록 넓게 어두워짐)
         VIGNETTE_OUTER: 0.78,         // 완전 어두워지는 반경 비율
         VIGNETTE_STRENGTH: 0.80,      // 가장자리 어둠 강도 (0~1)
+        FOG_MODE: 'texture',          // 안개 방식: 'texture'(구름, 기본) | 'haze'(단순)
+        // 공통 / haze 모드
         FOG_RGB: '155, 145, 185',     // 안개 색 (밝은 보라회색 → 어두운 배경에 뚜렷)
-        FOG_ALPHA: 0.35,              // 안개 투명도 (높일수록 진함) — 확실히 보이게
-        FOG_LAYERS: 3,                // 안개 겹 수 (많을수록 넓게 덮임)
-        FOG_SPEED: 0.04,              // 안개 흐르는 속도
+        FOG_ALPHA: 0.35,              // haze 투명도
+        FOG_LAYERS: 3,                // haze 겹 수
+        FOG_SPEED: 0.04,              // haze 흐르는 속도
+        // A: 텍스처 스크롤 (구름 질감)
+        FOG_TEX_SRC: 'assets/effects/fog.png',
+        FOG_TEX_SIZE: 620,            // 화면에 그릴 타일 크기(px)
+        FOG_TEX_ALPHA: 0.20,          // 각 겹 투명도 (진하게: ↑)
+        FOG_TEX_SCROLL: 22,           // 스크롤 속도(px/s)
         TINT: 'rgba(40, 20, 60, 0.06)', // 전체 보라빛 틴트
     },
 };
