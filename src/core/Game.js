@@ -689,7 +689,8 @@ export class Game {
 
         // 2) 옅은 안개 (느리게 흐르는 미스트 2겹)
         const t = this.gameTime * atm.FOG_SPEED;
-        for (let i = 0; i < 2; i++) {
+        const fogLayers = atm.FOG_LAYERS || 2;
+        for (let i = 0; i < fogLayers; i++) {
             const fx = (Math.sin(t + i * 2.1) * 0.5 + 0.5) * w;
             const fy = (Math.cos(t * 0.7 + i * 3.3) * 0.5 + 0.5) * h;
             const fr = Math.max(w, h) * 0.55;
