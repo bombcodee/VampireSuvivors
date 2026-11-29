@@ -378,8 +378,8 @@ export class DebugMode {
      * 단축키 안내를 그린다 (우하단, 더 흐리게)
      */
     _renderKeyHelp(ctx, game) {
-        const canvasW = game.canvas.width;
-        const canvasH = game.canvas.height;
+        const canvasW = game.width;
+        const canvasH = game.height;
         const lineHeight = 15;
         const keys = [
             'F1 : Toggle Debug',
@@ -438,7 +438,7 @@ export class DebugMode {
 
         // 패널 높이 계산 (타이틀 + 항목 수)
         const panelHeight = (entries.length + 1) * lineHeight + 12;
-        const panelY = game.canvas.height - panelHeight - 4;
+        const panelY = game.height - panelHeight - 4;
 
         ctx.save();
 

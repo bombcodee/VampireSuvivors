@@ -59,8 +59,19 @@ export class Game {
         // ===== 캔버스 =====
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
-        canvas.width = CANVAS_WIDTH;
-        canvas.height = CANVAS_HEIGHT;
+
+        // 논리 크기 (게임 좌표계는 항상 800×600 유지)
+        this.width = CANVAS_WIDTH;
+        this.height = CANVAS_HEIGHT;
+
+        // 고해상도(HiDPI) 대응: 디스플레이 배율만큼 백킹 해상도를 올려 선명하게.
+        // 논리 좌표는 그대로 두고 ctx를 배율만큼 확대 → 글자·그림 모두 또렷해짐.
+        const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));  // 성능 위해 3배까지만
+        canvas.width = CANVAS_WIDTH * dpr;
+        canvas.height = CANVAS_HEIGHT * dpr;
+        canvas.style.width = CANVAS_WIDTH + 'px';
+        canvas.style.height = CANVAS_HEIGHT + 'px';
+        this.ctx.scale(dpr, dpr);   // 이후 모든 그리기는 논리 좌표(800×600) 기준
 
         // ===== 게임 상태 =====
         this.state = STATE.MENU;
@@ -138,8 +149,8 @@ export class Game {
         this.canvas.addEventListener('click', (e) => {
             const rect = this.canvas.getBoundingClientRect();
             // 캔버스 CSS 크기와 실제 픽셀 크기 차이 보정
-            const scaleX = this.canvas.width / rect.width;
-            const scaleY = this.canvas.height / rect.height;
+            const scaleX = this.width / rect.width;
+            const scaleY = this.height / rect.height;
             const mx = (e.clientX - rect.left) * scaleX;
             const my = (e.clientY - rect.top) * scaleY;
 
@@ -314,26 +325,26 @@ export class Game {
      */
     _render() {
         // 캔버스 전체 지우기
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.ctx.clearRect(0, 0, this.width, this.height);
 
         switch (this.state) {
             case STATE.MENU:
-                this.menuUI.render(this.ctx, this.canvas.width, this.canvas.height, this.totalGold);
+                this.menuUI.render(this.ctx, this.width, this.height, this.totalGold);
                 break;
 
             case STATE.CHARSELECT:
-                this.charSelectUI.render(this.ctx, this.canvas.width, this.canvas.height);
+                this.charSelectUI.render(this.ctx, this.width, this.height);
                 break;
 
             case STATE.SHOP:
-                this.upgradeShopUI.render(this.ctx, this.canvas.width, this.canvas.height);
+                this.upgradeShopUI.render(this.ctx, this.width, this.height);
                 break;
 
             case STATE.PLAY:
             case STATE.PAUSE:
                 this._renderGame();
                 this.hud.render(this.ctx, this);
-                this.screenFx.render(this.ctx, this.canvas.width, this.canvas.height);
+                this.screenFx.render(this.ctx, this.width, this.height);
                 this.debug.render(this.ctx, this);
                 if (this.state === STATE.PAUSE) {
                     this._renderPauseOverlay();
@@ -343,20 +354,20 @@ export class Game {
             case STATE.LEVELUP:
                 this._renderGame();
                 this.hud.render(this.ctx, this);
-                this.screenFx.render(this.ctx, this.canvas.width, this.canvas.height);
-                this.levelUpUI.render(this.ctx, this.canvas.width, this.canvas.height);
+                this.screenFx.render(this.ctx, this.width, this.height);
+                this.levelUpUI.render(this.ctx, this.width, this.height);
                 break;
 
             case STATE.EVOLUTION:
                 this._renderGame();
                 this.hud.render(this.ctx, this);
-                this.screenFx.render(this.ctx, this.canvas.width, this.canvas.height);
-                this.evolutionUI.render(this.ctx, this.canvas.width, this.canvas.height);
+                this.screenFx.render(this.ctx, this.width, this.height);
+                this.evolutionUI.render(this.ctx, this.width, this.height);
                 break;
 
             case STATE.GAMEOVER:
                 this._renderGame();
-                this.gameOverUI.render(this.ctx, this.canvas.width, this.canvas.height, {
+                this.gameOverUI.render(this.ctx, this.width, this.height, {
                     gameTime: this.gameTime,
                     level: this.player.level,
                     killCount: this.player.killCount,
@@ -367,7 +378,7 @@ export class Game {
 
             case STATE.VICTORY:
                 this._renderGame();
-                this.victoryUI.render(this.ctx, this.canvas.width, this.canvas.height, {
+                this.victoryUI.render(this.ctx, this.width, this.height, {
                     gameTime: this.gameTime,
                     level: this.player.level,
                     killCount: this.player.killCount,
@@ -507,8 +518,8 @@ export class Game {
     _updateLevelUp() {
         const selectedIndex = this.levelUpUI.update(
             this.input,
-            this.canvas.width,
-            this.canvas.height
+            this.width,
+            this.height
         );
 
         if (selectedIndex >= 0 && selectedIndex < this._currentChoices.length) {
@@ -528,8 +539,8 @@ export class Game {
     _updateEvolution() {
         const selectedIndex = this.evolutionUI.update(
             this.input,
-            this.canvas.width,
-            this.canvas.height
+            this.width,
+            this.height
         );
 
         if (selectedIndex >= 0) {
@@ -654,8 +665,8 @@ export class Game {
         // 이미지가 준비됐으면 타일링
         if (this._floorTile && this._floorTileReady) {
             const tile = GAME.FLOOR_TILE_SIZE;
-            const w = this.canvas.width;
-            const h = this.canvas.height;
+            const w = this.width;
+            const h = this.height;
 
             // 카메라 위치에 따라 타일 오프셋 (음수 안전 모듈러)
             const offsetX = -(((this.camera.x % tile) + tile) % tile);
@@ -681,7 +692,7 @@ export class Game {
         const ctx = this.ctx;
 
         ctx.fillStyle = GAME.BACKGROUND_COLOR;
-        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        ctx.fillRect(0, 0, this.width, this.height);
 
         ctx.strokeStyle = GAME.BACKGROUND_LINE_COLOR;
         ctx.lineWidth = 1;
@@ -689,16 +700,16 @@ export class Game {
         const offsetX = -(this.camera.x % gridSize);
         const offsetY = -(this.camera.y % gridSize);
 
-        for (let x = offsetX; x < this.canvas.width; x += gridSize) {
+        for (let x = offsetX; x < this.width; x += gridSize) {
             ctx.beginPath();
             ctx.moveTo(x, 0);
-            ctx.lineTo(x, this.canvas.height);
+            ctx.lineTo(x, this.height);
             ctx.stroke();
         }
-        for (let y = offsetY; y < this.canvas.height; y += gridSize) {
+        for (let y = offsetY; y < this.height; y += gridSize) {
             ctx.beginPath();
             ctx.moveTo(0, y);
-            ctx.lineTo(this.canvas.width, y);
+            ctx.lineTo(this.width, y);
             ctx.stroke();
         }
     }
@@ -707,7 +718,7 @@ export class Game {
      * 일시정지 오버레이 (PauseUI에 위임)
      */
     _renderPauseOverlay() {
-        this.pauseUI.render(this.ctx, this.canvas.width, this.canvas.height, this.player, this.upgradeSystem);
+        this.pauseUI.render(this.ctx, this.width, this.height, this.player, this.upgradeSystem);
     }
 
     // ===== 게임 이벤트 =====

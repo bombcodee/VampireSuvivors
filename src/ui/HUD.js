@@ -17,7 +17,7 @@ export class HUD {
      */
     render(ctx, game) {
         const player = game.player;
-        const canvasW = game.canvas.width;
+        const canvasW = game.width;
 
         // 경험치 바 (화면 최상단, 전체 너비)
         this._drawExpBar(ctx, player, canvasW);
@@ -38,7 +38,7 @@ export class HUD {
         this._drawGold(ctx, game.goldEarned, canvasW);
 
         // 보유 무기 목록 (좌하단)
-        this._drawWeaponList(ctx, player, game.canvas.height);
+        this._drawWeaponList(ctx, player, game.height);
 
         // 드라큘라 경고/HP바 (GAME_DURATION 근처에서만 표시)
         this._drawDraculaWarning(ctx, game, canvasW);
