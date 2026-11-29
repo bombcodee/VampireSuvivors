@@ -65,13 +65,10 @@ export class Game {
         this.height = CANVAS_HEIGHT;
 
         // 고해상도(HiDPI) 대응: 디스플레이 배율만큼 백킹 해상도를 올려 선명하게.
-        // 논리 좌표는 그대로 두고 ctx를 배율만큼 확대 → 글자·그림 모두 또렷해짐.
-        const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));  // 성능 위해 3배까지만
-        canvas.width = CANVAS_WIDTH * dpr;
-        canvas.height = CANVAS_HEIGHT * dpr;
-        canvas.style.width = CANVAS_WIDTH + 'px';
-        canvas.style.height = CANVAS_HEIGHT + 'px';
-        this.ctx.scale(dpr, dpr);   // 이후 모든 그리기는 논리 좌표(800×600) 기준
+        // 브라우저 줌/모니터가 바뀌면 배율도 바뀌므로, resize 때마다 재적용(유동 대응).
+        this._dpr = 0;
+        this._applyResolution();
+        window.addEventListener('resize', () => this._applyResolution());
 
         // ===== 게임 상태 =====
         this.state = STATE.MENU;
@@ -139,6 +136,24 @@ export class Game {
         // 음소거 버튼 (우측 하단, 항상 표시)
         this._muteBtn = { cx: CANVAS_WIDTH - 22, cy: CANVAS_HEIGHT - 22, r: 14 };
         this._setupMuteButton();
+    }
+
+    /**
+     * 캔버스 해상도를 현재 디스플레이 배율(devicePixelRatio)에 맞춘다.
+     * - 논리 크기(800×600)는 유지하고 백킹 해상도만 배율만큼 키움 → 선명
+     * - 브라우저 줌/모니터 변경으로 배율이 바뀔 때마다 호출돼 유동적으로 재적용
+     */
+    _applyResolution() {
+        const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));  // 성능 위해 3배까지만
+        if (dpr === this._dpr) return;   // 안 바뀌었으면 스킵 (불필요한 캔버스 초기화 방지)
+        this._dpr = dpr;
+
+        this.canvas.width = CANVAS_WIDTH * dpr;
+        this.canvas.height = CANVAS_HEIGHT * dpr;
+        this.canvas.style.width = CANVAS_WIDTH + 'px';
+        this.canvas.style.height = CANVAS_HEIGHT + 'px';
+        // canvas.width 설정 시 transform이 초기화되므로 배율을 다시 적용
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
     /**
@@ -644,6 +659,50 @@ export class Game {
 
         // 파티클
         this.particles.render(this.ctx, this.camera);
+
+        // 분위기 오버레이 (비네트 + 안개 + 컬러 그레이드) — 월드 위, HUD 아래
+        this._renderAtmosphere();
+    }
+
+    /**
+     * 분위기 오버레이를 그린다 (화면 고정, 카메라 무관)
+     * - 비네트: 가장자리를 어둡게 → 중앙 집중 + 바닥 반복감 완화
+     * - 옅은 안개: 느리게 흐르는 미스트
+     * - 컬러 그레이드: 전체에 옅은 보라빛 → 고딕 무드
+     */
+    _renderAtmosphere() {
+        const ctx = this.ctx;
+        const w = this.width;
+        const h = this.height;
+        const atm = GAME.ATMOSPHERE;
+
+        // 1) 비네트 (중앙 투명 → 가장자리 어둡게)
+        const cx = w / 2;
+        const cy = h / 2;
+        const inner = Math.min(w, h) * atm.VIGNETTE_INNER;
+        const outer = Math.max(w, h) * atm.VIGNETTE_OUTER;
+        const vg = ctx.createRadialGradient(cx, cy, inner, cx, cy, outer);
+        vg.addColorStop(0, `rgba(${atm.VIGNETTE_RGB}, 0)`);
+        vg.addColorStop(1, `rgba(${atm.VIGNETTE_RGB}, ${atm.VIGNETTE_STRENGTH})`);
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, w, h);
+
+        // 2) 옅은 안개 (느리게 흐르는 미스트 2겹)
+        const t = this.gameTime * atm.FOG_SPEED;
+        for (let i = 0; i < 2; i++) {
+            const fx = (Math.sin(t + i * 2.1) * 0.5 + 0.5) * w;
+            const fy = (Math.cos(t * 0.7 + i * 3.3) * 0.5 + 0.5) * h;
+            const fr = Math.max(w, h) * 0.55;
+            const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, fr);
+            fg.addColorStop(0, `rgba(${atm.FOG_RGB}, ${atm.FOG_ALPHA})`);
+            fg.addColorStop(1, `rgba(${atm.FOG_RGB}, 0)`);
+            ctx.fillStyle = fg;
+            ctx.fillRect(0, 0, w, h);
+        }
+
+        // 3) 컬러 그레이드 (전체 옅은 보라빛 틴트)
+        ctx.fillStyle = atm.TINT;
+        ctx.fillRect(0, 0, w, h);
     }
 
     /**

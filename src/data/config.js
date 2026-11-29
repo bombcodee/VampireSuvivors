@@ -610,4 +610,16 @@ export const GAME = {
     BACKGROUND_LINE_COLOR: '#16213e',
     FLOOR_TILE_SRC: 'assets/tiles/floor_stone.png',  // 바닥 타일 이미지 경로
     FLOOR_TILE_SIZE: 256,       // 바닥 타일 1장을 화면에 그릴 크기 (px) — 작을수록 반복 잦음
+
+    // 분위기 오버레이 (비네트 + 안개 + 컬러 그레이드)
+    ATMOSPHERE: {
+        VIGNETTE_RGB: '8, 5, 16',     // 비네트 색 (어두운 자주)
+        VIGNETTE_INNER: 0.26,         // 투명 영역 반경 비율 (작을수록 넓게 어두워짐)
+        VIGNETTE_OUTER: 0.78,         // 완전 어두워지는 반경 비율
+        VIGNETTE_STRENGTH: 0.80,      // 가장자리 어둠 강도 (0~1)
+        FOG_RGB: '120, 110, 145',     // 안개 색 (옅은 보라회색)
+        FOG_ALPHA: 0.05,              // 안개 투명도 (낮을수록 은은)
+        FOG_SPEED: 0.04,              // 안개 흐르는 속도
+        TINT: 'rgba(40, 20, 60, 0.06)', // 전체 보라빛 틴트
+    },
 };
