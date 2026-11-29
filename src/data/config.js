@@ -586,7 +586,9 @@ export const SOUNDS = {
 // ===== 게임 전체 설정 =====
 export const GAME = {
     GAME_DURATION: 1200,        // 게임 제한 시간 (20분 = 1200초)
-    BACKGROUND_GRID_SIZE: 64,   // 배경 격자 크기 (px)
+    BACKGROUND_GRID_SIZE: 64,   // 배경 격자 크기 (px) — 타일 로딩 실패 시 폴백용
     BACKGROUND_COLOR: '#1a1a2e',
     BACKGROUND_LINE_COLOR: '#16213e',
+    FLOOR_TILE_SRC: 'assets/tiles/floor_stone.png',  // 바닥 타일 이미지 경로
+    FLOOR_TILE_SIZE: 256,       // 바닥 타일 1장을 화면에 그릴 크기 (px) — 작을수록 반복 잦음
 };

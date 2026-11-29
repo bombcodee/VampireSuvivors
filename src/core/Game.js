@@ -636,9 +636,47 @@ export class Game {
     }
 
     /**
-     * 배경 격자를 그린다 (무한 반복 타일)
+     * 배경을 그린다 (돌바닥 타일을 무한 반복)
+     * - 바닥 이미지가 로딩되면 타일링, 아직이면/실패면 기존 격자로 폴백
      */
     _renderBackground() {
+        const ctx = this.ctx;
+
+        // 바닥 타일 이미지 지연 로딩 (최초 1회만 생성)
+        if (this._floorTile === undefined) {
+            this._floorTile = new Image();
+            this._floorTileReady = false;
+            this._floorTile.onload = () => { this._floorTileReady = true; };
+            this._floorTile.onerror = () => { this._floorTile = null; };  // 실패 → 폴백
+            this._floorTile.src = GAME.FLOOR_TILE_SRC;
+        }
+
+        // 이미지가 준비됐으면 타일링
+        if (this._floorTile && this._floorTileReady) {
+            const tile = GAME.FLOOR_TILE_SIZE;
+            const w = this.canvas.width;
+            const h = this.canvas.height;
+
+            // 카메라 위치에 따라 타일 오프셋 (음수 안전 모듈러)
+            const offsetX = -(((this.camera.x % tile) + tile) % tile);
+            const offsetY = -(((this.camera.y % tile) + tile) % tile);
+
+            for (let x = offsetX; x < w; x += tile) {
+                for (let y = offsetY; y < h; y += tile) {
+                    ctx.drawImage(this._floorTile, x, y, tile, tile);
+                }
+            }
+            return;
+        }
+
+        // ===== 폴백: 기존 격자 배경 =====
+        this._renderBackgroundGrid();
+    }
+
+    /**
+     * 폴백용 격자 배경 (바닥 타일 로딩 전/실패 시)
+     */
+    _renderBackgroundGrid() {
         const gridSize = GAME.BACKGROUND_GRID_SIZE;
         const ctx = this.ctx;
 
@@ -648,19 +686,15 @@ export class Game {
         ctx.strokeStyle = GAME.BACKGROUND_LINE_COLOR;
         ctx.lineWidth = 1;
 
-        // 카메라 위치에 따라 격자 오프셋 계산
         const offsetX = -(this.camera.x % gridSize);
         const offsetY = -(this.camera.y % gridSize);
 
-        // 세로선
         for (let x = offsetX; x < this.canvas.width; x += gridSize) {
             ctx.beginPath();
             ctx.moveTo(x, 0);
             ctx.lineTo(x, this.canvas.height);
             ctx.stroke();
         }
-
-        // 가로선
         for (let y = offsetY; y < this.canvas.height; y += gridSize) {
             ctx.beginPath();
             ctx.moveTo(0, y);
