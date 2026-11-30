@@ -289,22 +289,41 @@ export class Enemy {
 
     /**
      * 드라큘라 전용 렌더링
-     * - 맥동 애니메이션 (크기가 살짝 커졌다 작아졌다)
-     * - 보라색 글로우 (외곽 반투명 원)
-     * - 두꺼운 테두리 + 체력바
+     * - 스프라이트(있으면) + 몸 주변 붉은 오러(맥동, 임팩트)
+     * - 스프라이트 없으면 기존 원으로 폴백
+     * - 두꺼운 체력바 + 이름표 유지
      * @param {CanvasRenderingContext2D} ctx
      * @param {Object} screen - 화면 좌표 {x, y}
      */
     _renderDracula(ctx, screen) {
-        // 맥동: radius가 0.95~1.05 사이를 왕복 (시간 기반)
-        const pulse = 1 + Math.sin(performance.now() / 200) * 0.05;
-        const drawRadius = this.radius * pulse;
+        const sp = SPRITE.ENEMY.DRACULA;
+        const sprite = sp ? Sprite.get(sp.src) : null;
+        const spriteH = sp ? this.radius * sp.heightMul : 0;
+        const footY = screen.y + this.radius * SPRITE.ENEMY_FOOT_MUL;
 
-        // 적중 글로우 아웃라인 (무기 색상) — 기본 글로우 위에 겹침
+        // 맥동 (0~1)
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 320);
+
+        // ===== 붉은 오러 (몸통 중심, 가산 혼합, 맥동) — 최종보스 임팩트 =====
+        const auraCY = footY - spriteH * 0.5;
+        const auraR = (spriteH > 0 ? spriteH * 0.55 : this.radius * 2.6) * (0.9 + 0.1 * pulse);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const aura = ctx.createRadialGradient(screen.x, auraCY, auraR * 0.12, screen.x, auraCY, auraR);
+        aura.addColorStop(0, `rgba(235, 45, 50, ${0.46 + 0.18 * pulse})`);
+        aura.addColorStop(0.5, `rgba(180, 20, 35, ${0.24 + 0.1 * pulse})`);
+        aura.addColorStop(1, 'rgba(130, 0, 25, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(screen.x, auraCY, auraR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // ===== 적중 글로우 아웃라인 (무기 색상) =====
         if (this._glowTimer > 0) {
             const glowAlpha = this._glowTimer / HIT_GLOW.DURATION;
             ctx.beginPath();
-            ctx.arc(screen.x, screen.y, drawRadius + 14, 0, Math.PI * 2);
+            ctx.arc(screen.x, auraCY, (spriteH > 0 ? spriteH * 0.4 : this.radius + 14), 0, Math.PI * 2);
             ctx.strokeStyle = this._glowColor;
             ctx.lineWidth = 4;
             ctx.globalAlpha = glowAlpha;
@@ -312,50 +331,47 @@ export class Enemy {
             ctx.globalAlpha = 1;
         }
 
-        // 외곽 글로우 (보라색 반투명 원)
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, drawRadius + 10, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(74, 0, 128, 0.25)';
-        ctx.fill();
+        // ===== 스프라이트 (발밑 그림자 포함) =====
+        const bob = Math.sin(this._animTime * SPRITE.BOB_SPEED) * SPRITE.BOB_AMPLITUDE;
+        const drawn = sprite && sprite.draw(ctx, screen.x, footY, {
+            height: spriteH,
+            flip: !this.facingRight,
+            bob,
+            flash: this.flashTimer > 0 ? 0.85 : 0,
+            shadow: true,
+        });
 
-        // 피격 시 흰색 플래시
-        if (this.flashTimer > 0) {
-            ctx.fillStyle = '#ffffff';
-        } else {
-            ctx.fillStyle = this.color;
+        // ===== 폴백: 기존 원 =====
+        if (!drawn) {
+            const drawRadius = this.radius * (1 + (pulse - 0.5) * 0.1);
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, drawRadius + 10, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(74, 0, 128, 0.25)';
+            ctx.fill();
+            ctx.fillStyle = this.flashTimer > 0 ? '#ffffff' : this.color;
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, drawRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
         }
 
-        // 몸체 (원)
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, drawRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 두꺼운 테두리 (흰색)
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        // 체력바 (항상 표시)
-        const barWidth = this.radius * 2.5;
+        // ===== 체력바 + 이름 =====
+        const barWidth = this.radius * 2.8;
         const barHeight = 5;
         const barX = screen.x - barWidth / 2;
-        const barY = screen.y - drawRadius - 12;
+        const barY = drawn ? (footY - spriteH - 16) : (screen.y - this.radius - 12);
         const hpRatio = this.hp / this.maxHp;
 
-        // 배경
         ctx.fillStyle = '#424242';
         ctx.fillRect(barX, barY, barWidth, barHeight);
-
-        // 체력 (보라색 그라데이션 느낌)
         ctx.fillStyle = '#9c27b0';
         ctx.fillRect(barX, barY, barWidth * hpRatio, barHeight);
-
-        // 체력바 테두리
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1;
         ctx.strokeRect(barX, barY, barWidth, barHeight);
 
-        // 이름 표시
         ctx.fillStyle = '#e1bee7';
         ctx.font = 'bold 14px monospace';
         ctx.textAlign = 'center';

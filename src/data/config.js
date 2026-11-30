@@ -57,6 +57,8 @@ export const SPRITE = {
         BAT:      { src: 'assets/enemies/bat.png',      heightMul: 2.4 },  // 날개가 넓어 작게
         ZOMBIE:   { src: 'assets/enemies/zombie.png',   heightMul: 4.0 },
         SKELETON: { src: 'assets/enemies/skeleton.png', heightMul: 4.2 },  // 검 든 전사, 좀 큼
+        BOSS:     { src: 'assets/enemies/boss.png',     heightMul: 4.0 },  // 데스나이트 (radius40 → ~160px)
+        DRACULA:  { src: 'assets/enemies/dracula.png',  heightMul: 4.2 },  // 최종보스 (radius50 → ~210px)
     },
 };
 
