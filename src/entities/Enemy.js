@@ -108,7 +108,7 @@ export class Enemy {
             ctx.translate(cx, ccy);
             ctx.scale(1, ch / cw);                   // 세로로 늘인 원 → 타원 코어
             const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, cw);
-            cg.addColorStop(0, `rgba(${acfg.coreTip}, ${ca})`);          // 중심 흰빛
+            cg.addColorStop(0, `rgba(${acfg.coreTip}, ${ca * (acfg.coreTipMul ?? 1)})`); // 중심 흰빛(흰색 전용 배율)
             cg.addColorStop(0.35, `rgba(${acfg.coreColor}, ${ca * 0.7})`); // 중간 마젠타
             cg.addColorStop(0.7, `rgba(${col}, ${ca * 0.4})`);          // 외곽 보라
             cg.addColorStop(1, `rgba(${col}, 0)`);
