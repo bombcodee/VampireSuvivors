@@ -65,6 +65,7 @@ export const SPRITE = {
 export const DECOR = {
     CELL_SIZE: 260,         // 소품 배치 격자 크기 (작을수록 촘촘)
     DENSITY: 0.42,          // 셀당 소품이 있을 확률 (0~1)
+    JITTER: 0.16,           // 셀 중앙 기준 흔들림 비율 (작을수록 중앙 고정 → 소품끼리 안 붙음)
     PROPS: [
         // size = 월드 기준 높이(px). ground=true면 바닥 데칼(평평, 그림자 없음)
         // ※ 펜타그램은 장식에서 제외 → RITUAL(소환 제단) 시스템으로 분리됨

@@ -632,8 +632,8 @@ export class Game {
         // 맵 소품(장식) — 배경 위, 엔티티 아래
         this.stageDecor.render(this.ctx, this.camera, this.width, this.height);
 
-        // 소환 제단(펜타그램) — 바닥 룬 (장식 위, 엔티티 아래)
-        this.ritualSite.render(this.ctx, this.camera);
+        // 소환 제단(펜타그램) — 바닥 룬 (장식 위, 엔티티 아래) + 화면밖 방향표시
+        this.ritualSite.render(this.ctx, this.camera, this.width, this.height);
 
         // 무기 이펙트 렌더 (갈릭 범위, 채찍 호 등)
         ErrorGuard.safeLoopRender(this.player.weapons, (weapon) => {

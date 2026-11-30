@@ -61,9 +61,10 @@ export class StageDecor {
                 const sprite = Sprite.get(prop.src);
                 if (!sprite || !sprite.ready || !sprite.img) continue;
 
-                // 셀 내 랜덤 위치 (월드 좌표)
-                const wx = cx * cell + this._hash(cx, cy, 3) * cell;
-                const wy = cy * cell + this._hash(cx, cy, 4) * cell;
+                // 셀 중앙 기준 소폭 흔들림 (경계 근처 금지 → 옆 셀 소품과 안 붙음)
+                const jit = cell * DECOR.JITTER;
+                const wx = cx * cell + cell * 0.5 + (this._hash(cx, cy, 3) - 0.5) * 2 * jit;
+                const wy = cy * cell + cell * 0.5 + (this._hash(cx, cy, 4) - 0.5) * 2 * jit;
                 const s = camera.worldToScreen(wx, wy);
 
                 if (prop.ground) {

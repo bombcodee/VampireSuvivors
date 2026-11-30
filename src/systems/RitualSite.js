@@ -190,12 +190,23 @@ export class RitualSite {
      * 제단을 그린다 (배경 위, 엔티티 아래 — 바닥 룬)
      * @param {CanvasRenderingContext2D} ctx
      * @param {Camera} camera
+     * @param {number} [viewW] - 논리 화면 폭 (화면 밖 표시기용)
+     * @param {number} [viewH] - 논리 화면 높이
      */
-    render(ctx, camera) {
+    render(ctx, camera, viewW, viewH) {
         if (this.state === 'idle') return;
 
         const s = camera.worldToScreen(this.x, this.y);
         const size = RITUAL.TILE_SIZE;
+
+        // 화면 밖이면 가장자리에 방향 표시기 (찾아가기 쉽게)
+        if (viewW && viewH && this.state === 'active') {
+            const onScreen = s.x >= 0 && s.x <= viewW && s.y >= 0 && s.y <= viewH;
+            if (!onScreen) {
+                this._renderEdgeMarker(ctx, s, viewW, viewH);
+                return; // 화면 밖이면 마법진 본체는 생략
+            }
+        }
         const colorRGB = this.revealed && this.outcome ? this.outcome.color : RITUAL.IDLE_COLOR;
 
         // 증발 연출: 떠오르며 커지고 사라짐
@@ -251,6 +262,61 @@ export class RitualSite {
             ctx.stroke();
             ctx.shadowBlur = 0;
         }
+
+        ctx.restore();
+    }
+
+    /**
+     * 화면 밖 제단 방향을 가장자리에 화살표로 표시한다
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {{x:number,y:number}} s - 제단의 화면 좌표(화면 밖 값)
+     * @param {number} w - 화면 폭
+     * @param {number} h - 화면 높이
+     */
+    _renderEdgeMarker(ctx, s, w, h) {
+        const pad = 44;
+        const cx = w / 2, cy = h / 2;
+        const dx = s.x - cx, dy = s.y - cy;
+        if (dx === 0 && dy === 0) return;
+
+        // 중앙에서 제단 방향 ray를 화면 가장자리(패딩)로 클램프
+        const scale = Math.min(
+            (w / 2 - pad) / Math.max(1, Math.abs(dx)),
+            (h / 2 - pad) / Math.max(1, Math.abs(dy))
+        );
+        const ix = cx + dx * scale;
+        const iy = cy + dy * scale;
+        const col = '220, 55, 65';      // 밝은 붉은색 (표시기 전용 — 잘 보이게)
+        const pulse = 0.65 + 0.35 * Math.sin(this._pulse * 5);
+
+        ctx.save();
+        ctx.translate(ix, iy);
+
+        // 외곽 펄스 링 (존재감)
+        ctx.strokeStyle = `rgba(${col}, ${0.5 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18 + 3 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 발광 원
+        ctx.shadowColor = `rgba(${col}, 1)`;
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = `rgba(${col}, ${0.95 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 바깥(제단)을 향한 화살표
+        ctx.shadowBlur = 0;
+        ctx.rotate(Math.atan2(dy, dx));
+        ctx.fillStyle = '#fff2f2';       // 흰빛 화살 — 대비
+        ctx.beginPath();
+        ctx.moveTo(24, 0);
+        ctx.lineTo(9, -9);
+        ctx.lineTo(9, 9);
+        ctx.closePath();
+        ctx.fill();
 
         ctx.restore();
     }
