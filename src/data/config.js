@@ -67,11 +67,47 @@ export const DECOR = {
     DENSITY: 0.42,          // 셀당 소품이 있을 확률 (0~1)
     PROPS: [
         // size = 월드 기준 높이(px). ground=true면 바닥 데칼(평평, 그림자 없음)
+        // ※ 펜타그램은 장식에서 제외 → RITUAL(소환 제단) 시스템으로 분리됨
         { src: 'assets/props/torch.png',     size: 90, weight: 3, ground: false },
         { src: 'assets/props/statue.png',    size: 84, weight: 2, ground: false },
         { src: 'assets/props/grave.png',     size: 60, weight: 3, ground: false },
-        { src: 'assets/props/pentagram.png', size: 150, weight: 1, ground: true, alpha: 0.8 },
     ],
+};
+
+// ===== 소환 제단(펜타그램) 설정 =====
+// 맵에 항상 1개만 존재. 1.5초 채널링 → 체력 제물 → 색깔별 랜덤 효과 발동 → 증발 후 재생성.
+// 완전 독립 시스템(이동·충돌·스폰 로직 안 건드림). 모든 수치는 여기서 조정.
+export const RITUAL = {
+    SRC: 'assets/props/pentagram.png',  // 펜타그램 이미지 (기존 소품 재활용)
+    TILE_SIZE: 150,             // 바닥에 그릴 크기(px)
+    SPAWN_MIN_DIST: 350,        // 플레이어로부터 최소 생성 거리(px)
+    SPAWN_MAX_DIST: 650,        // 최대 생성 거리(px) — 적당히 돌아다녀야 만남
+    TRIGGER_RADIUS: 70,         // 이 반경 안에 있으면 채널링 진행(px)
+    CHANNEL_TIME: 1.5,          // 채널링(마법진 완성) 시간(초)
+    REVEAL_LEAD: 0.5,           // 완성 몇 초 전에 색(결과) 공개
+    HP_COST_RATIO: 0.05,        // 체력 제물 비율 (최대 체력 대비, 5%)
+    VANISH_TIME: 0.8,           // 발동 후 공중으로 증발하는 연출 시간(초)
+
+    // 색깔별 결과 (weight = 등장 가중치). color는 "r, g, b" 문자열(글로우/게이지용)
+    IDLE_COLOR: '150, 40, 60',  // 공개 전 기본 붉은 마법진 색
+    OUTCOMES: [
+        { key: 'SUPPLY', weight: 40, color: '255, 215, 0'  },  // 🟡 노랑 — 보급(상자)
+        { key: 'BUFF',   weight: 40, color: '90, 160, 255' },  // 🔵 청 — 순간 강버프
+        { key: 'HORDE',  weight: 20, color: '255, 45, 45'  },  // 🔴 적 — 적 떼 소환
+    ],
+
+    // 🟡 SUPPLY: 보급 상자
+    SUPPLY_OFFSET_Y: -10,       // 상자 생성 y 오프셋
+
+    // 🔵 BUFF: 순간 강버프 (5초, 꽤 강력)
+    BUFF_DURATION: 5.0,         // 지속 시간(초)
+    BUFF_DAMAGE_MUL: 2.0,       // 공격력 ×2
+    BUFF_SPEED_MUL: 1.5,        // 이동 속도 ×1.5
+
+    // 🔴 HORDE: 적 떼 즉시 소환
+    HORDE_COUNT: 12,            // 소환 마리 수
+    HORDE_TYPE: 'ZOMBIE',       // 소환할 적 종류
+    HORDE_RADIUS: 130,          // 플레이어(제단) 주변 소환 반경(px)
 };
 
 // ===== 적(Enemy) 설정 =====

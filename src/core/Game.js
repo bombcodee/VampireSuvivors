@@ -34,6 +34,7 @@ import { SoundManager } from './SoundManager.js';
 import { ParticlePool } from '../effects/ParticlePool.js';
 import { ScreenEffects } from '../effects/ScreenEffects.js';
 import { StageDecor } from '../effects/StageDecor.js';
+import { RitualSite } from '../systems/RitualSite.js';
 import { ErrorGuard } from '../utils/ErrorGuard.js';
 
 /**
@@ -119,6 +120,7 @@ export class Game {
         this.particles = new ParticlePool();
         this.screenFx = new ScreenEffects();
         this.stageDecor = new StageDecor();   // 맵 소품(장식) 스캐터
+        this.ritualSite = new RitualSite();   // 소환 제단(펜타그램) — 항상 1개
 
         // ===== 사운드 =====
         this.sound = new SoundManager();
@@ -519,6 +521,9 @@ export class Game {
             chest.update(dt);
         });
 
+        // 소환 제단(펜타그램) 업데이트 — 채널링/발동/증발/재생성
+        this.ritualSite.update(dt, this);
+
         // 충돌 판정 (내부에서 비활성 투사체/보석 정리도 수행)
         this.collisionSystem.update(this);
 
@@ -626,6 +631,9 @@ export class Game {
 
         // 맵 소품(장식) — 배경 위, 엔티티 아래
         this.stageDecor.render(this.ctx, this.camera, this.width, this.height);
+
+        // 소환 제단(펜타그램) — 바닥 룬 (장식 위, 엔티티 아래)
+        this.ritualSite.render(this.ctx, this.camera);
 
         // 무기 이펙트 렌더 (갈릭 범위, 채찍 호 등)
         ErrorGuard.safeLoopRender(this.player.weapons, (weapon) => {
@@ -880,6 +888,9 @@ export class Game {
         this.gems.releaseAll();
         this.damageTexts.releaseAll();
         this.chests.releaseAll();
+
+        // 소환 제단 재배치 (새 플레이어 위치 기준으로 다시 생성)
+        this.ritualSite.reset();
 
         // 시스템 초기화
         this.enemySpawner.reset();

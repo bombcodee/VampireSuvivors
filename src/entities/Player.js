@@ -30,8 +30,14 @@ export class Player {
         this.speedMultiplier = 1.0;         // 이동 속도 배율
         this.pickupMultiplier = 1.0;        // 보석 흡수 범위 배율
         this.armor = 0;                     // 방어력 (받는 데미지 감소)
-        this.damageMultiplier = 1.0;        // 공격력 배율 (캐릭터 보너스)
+        this._damageMultiplierBase = 1.0;   // 공격력 배율 (영구: 캐릭터/업그레이드) — getter로 노출
         this.expMultiplier = 1.0;           // 경험치 배율 (캐릭터 보너스)
+
+        // ===== 임시 버프 (소환 제단 등) =====
+        // 영구 배율과 분리 — 버프 배율을 "곱"해서 적용. 만료되면 1로 복귀.
+        this.buffTimer = 0;                 // 남은 버프 시간(초)
+        this.buffDamageMul = 1.0;           // 임시 공격력 배율
+        this.buffSpeedMul = 1.0;            // 임시 이동속도 배율
         this.projSpeedMultiplier = 1.0;     // 투사체 속도 배율 (캐릭터 보너스)
         this.goldMultiplier = 1.0;          // 골드 획득 배율 (영구 업그레이드)
 
@@ -78,7 +84,19 @@ export class Player {
      * @returns {number} 현재 이동 속도
      */
     get speed() {
-        return this.baseSpeed * this.speedMultiplier;
+        return this.baseSpeed * this.speedMultiplier * this.buffSpeedMul;
+    }
+
+    /**
+     * 공격력 배율 (영구 배율 × 임시 버프 배율)
+     * - 무기들이 player.damageMultiplier 를 읽으면 버프까지 자동 반영된다
+     */
+    get damageMultiplier() {
+        return this._damageMultiplierBase * this.buffDamageMul;
+    }
+    set damageMultiplier(v) {
+        // 캐릭터 보너스/업그레이드에서 '= 1.0' 또는 '+= 0.1' 로 세팅 (버프 없을 때만 호출됨)
+        this._damageMultiplierBase = v;
     }
 
     /**
@@ -109,6 +127,16 @@ export class Player {
         // 깜빡임 타이머 감소
         if (this.flashTimer > 0) {
             this.flashTimer -= dt;
+        }
+
+        // 임시 버프 타이머 감소 (만료 시 배율 1로 복귀)
+        if (this.buffTimer > 0) {
+            this.buffTimer -= dt;
+            if (this.buffTimer <= 0) {
+                this.buffTimer = 0;
+                this.buffDamageMul = 1.0;
+                this.buffSpeedMul = 1.0;
+            }
         }
 
         // 흡혈 VFX 타이머 감소
@@ -145,6 +173,20 @@ export class Player {
      */
     render(ctx, camera) {
         const screen = camera.worldToScreen(this.x, this.y);
+
+        // 소환 제단 버프 오라 (청색 발광, 맥동) — 무적 깜빡임과 무관하게 항상 표시
+        if (this.buffTimer > 0) {
+            const pulse = 0.55 + 0.45 * Math.sin(this.buffTimer * 12);
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.shadowColor = 'rgba(120, 180, 255, 0.9)';
+            ctx.shadowBlur = 16 * pulse + 6;
+            ctx.fillStyle = `rgba(120, 180, 255, ${0.22 * pulse})`;
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, this.radius + 10 + 4 * pulse, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
 
         // E: 흡혈 글로우 (초록 발광) — 무적 깜빡임과 무관하게 항상 표시
         if (this.healGlowTimer > 0) {
@@ -267,6 +309,33 @@ export class Player {
     }
 
     /**
+     * 체력을 제물로 바친다 (소환 제단 발동 비용)
+     * - 무적/방어력 무시(자해), 무적 시간도 부여하지 않음
+     * - 최소 1은 남겨 제단으로는 죽지 않게 한다
+     * @param {number} amount - 제물 체력량
+     * @returns {number} 실제 감소량
+     */
+    sacrificeHp(amount) {
+        const prevHp = this.hp;
+        this.hp = Math.max(1, this.hp - amount);
+        this.flashTimer = 0.12;     // 피 제물 느낌 (붉은 플래시)
+        return prevHp - this.hp;
+    }
+
+    /**
+     * 임시 버프를 적용한다 (소환 제단의 청색 결과 등)
+     * - 공격력/이동속도 배율을 일정 시간 동안 곱한다
+     * @param {number} damageMul - 공격력 배율 (예: 2.0)
+     * @param {number} speedMul - 이동속도 배율 (예: 1.5)
+     * @param {number} duration - 지속 시간(초)
+     */
+    applyRitualBuff(damageMul, speedMul, duration) {
+        this.buffDamageMul = damageMul;
+        this.buffSpeedMul = speedMul;
+        this.buffTimer = duration;
+    }
+
+    /**
      * 경험치를 추가한다
      * @param {number} amount - 경험치량
      * @returns {boolean} 레벨업했으면 true
@@ -327,7 +396,10 @@ export class Player {
         this.speedMultiplier = 1.0;
         this.pickupMultiplier = 1.0;
         this.armor = 0;
-        this.damageMultiplier = 1.0;
+        this.buffTimer = 0;             // 임시 버프 초기화 (base 세팅 전에)
+        this.buffDamageMul = 1.0;
+        this.buffSpeedMul = 1.0;
+        this.damageMultiplier = 1.0;    // setter → _damageMultiplierBase = 1.0
         this.expMultiplier = 1.0;
         this.projSpeedMultiplier = 1.0;
         this.goldMultiplier = 1.0;
