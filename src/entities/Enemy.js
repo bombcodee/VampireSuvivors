@@ -70,22 +70,25 @@ export class Enemy {
         if (dt < 0) dt = 0;
 
         const P = this._auraP;
+        const ts = now / 1000;
 
         // --- 입자 생성 (초당 rate개, 생성 타이밍/속성 랜덤) ---
         this._auraAcc += dt * acfg.rate;
         while (this._auraAcc >= 1) {
             this._auraAcc -= 1;
-            if (P.length < 80) {
+            if (P.length < 90) {
                 P.push({
                     ox: (Math.random() - 0.5) * spriteH * acfg.spread,      // 발밑 좌우 시작점
+                    oy: Math.random() * spriteH * 0.12,                     // 발밑 살짝 아래서도 시작(하단 길게)
                     vx: (Math.random() - 0.5) * acfg.drift,                 // 수평 표류 속도(px/s)
                     life: 0,
                     max: acfg.life * (0.7 + Math.random() * 0.6),           // 수명(랜덤)
-                    size0: spriteH * acfg.size * (0.6 + Math.random() * 0.9), // 기본 크기(랜덤)
+                    size0: spriteH * acfg.size * (0.55 + Math.random() * 0.9), // 기본 크기(랜덤)
                     phase: Math.random() * Math.PI * 2,                     // 일렁임 위상
                     freq: 1.2 + Math.random() * 1.8,                        // 일렁임 속도
-                    sway: spriteH * (0.04 + Math.random() * 0.1),           // 일렁임 폭
+                    sway: spriteH * (0.05 + Math.random() * 0.12),          // 일렁임 폭
                     rise: acfg.rise * (0.8 + Math.random() * 0.5),          // 개별 상승 높이(랜덤)
+                    str: (acfg.stretch || 1) * (0.8 + Math.random() * 0.5), // 세로 늘임(아지랑이, 랜덤)
                 });
             }
         }
@@ -94,43 +97,56 @@ export class Enemy {
         ctx.globalCompositeOperation = 'lighter';
         const col = acfg.color;
 
-        // --- 발밑 상시 글로우 (존재감) ---
-        if (acfg.baseGlow > 0) {
-            const gr = spriteH * 0.5;
-            const bg = ctx.createRadialGradient(cx, footY - gr * 0.3, 0, cx, footY - gr * 0.3, gr);
-            bg.addColorStop(0, `rgba(${col}, ${acfg.baseGlow})`);
-            bg.addColorStop(1, `rgba(${col}, 0)`);
-            ctx.fillStyle = bg;
+        // --- ① 코어: 몸 중심의 밝은 3단 세로타원 (흰빛, 촛불처럼 플리커) ---
+        if (acfg.coreAlpha > 0) {
+            const flick = 0.8 + 0.2 * Math.sin(ts * 7.3) + 0.06 * Math.sin(ts * 19.0);
+            const ca = acfg.coreAlpha * flick;
+            const ccy = footY - spriteH * 0.45;     // 몸 중심(머리 위로 안 넘김 → 상단 짧게)
+            const cw = spriteH * acfg.coreW;
+            const ch = spriteH * acfg.coreH;
+            ctx.save();
+            ctx.translate(cx, ccy);
+            ctx.scale(1, ch / cw);                   // 세로로 늘인 원 → 타원 코어
+            const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, cw);
+            cg.addColorStop(0, `rgba(${acfg.coreTip}, ${ca})`);          // 중심 흰빛
+            cg.addColorStop(0.35, `rgba(${acfg.coreColor}, ${ca * 0.7})`); // 중간 마젠타
+            cg.addColorStop(0.7, `rgba(${col}, ${ca * 0.4})`);          // 외곽 보라
+            cg.addColorStop(1, `rgba(${col}, 0)`);
+            ctx.fillStyle = cg;
             ctx.beginPath();
-            ctx.arc(cx, footY - gr * 0.3, gr, 0, Math.PI * 2);
+            ctx.arc(0, 0, cw, 0, Math.PI * 2);
             ctx.fill();
+            ctx.restore();
         }
 
-        // --- 입자 갱신 + 그리기 ---
-        const ts = now / 1000;
+        // --- ② 위습 입자: 세로 타원(아지랑이)으로 피어올라 녹아 사라짐 ---
         for (let i = P.length - 1; i >= 0; i--) {
             const p = P[i];
             p.life += dt;
             const prog = p.life / p.max;        // 0 → 1
             if (prog >= 1) { P.splice(i, 1); continue; }
 
-            // 위치: 발밑에서 상승 + 수평 표류 + 난류 일렁임 (올라갈수록 커짐)
             const rise = prog * spriteH * p.rise;
             const turb = Math.sin(ts * p.freq + p.phase) * p.sway * prog;
             const x = cx + p.ox + p.vx * p.life + turb;
-            const y = footY - rise;
-            const size = p.size0 * (0.5 + prog * 1.4);
-            const a = acfg.alpha * Math.sin(prog * Math.PI);  // 0 → peak → 0 (부드럽게 피었다 사라짐)
+            const y = footY + p.oy - rise;
+            const size = p.size0 * (0.5 + prog * 1.3);
+            const a = acfg.alpha * Math.sin(prog * Math.PI);  // 0 → peak → 0
             if (a <= 0.01) continue;
+            const stretchY = p.str * (0.85 + prog * 0.8);     // 올라갈수록 더 길쭉(연기 꼬리)
 
-            const g = ctx.createRadialGradient(x, y, 0, x, y, size);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(1, stretchY);                           // 세로 타원
+            const g = ctx.createRadialGradient(0, 0, 0, 0, 0, size);
             g.addColorStop(0, `rgba(${col}, ${a})`);
-            g.addColorStop(0.5, `rgba(${col}, ${a * 0.4})`);
+            g.addColorStop(0.5, `rgba(${col}, ${a * 0.35})`);
             g.addColorStop(1, `rgba(${col}, 0)`);
             ctx.fillStyle = g;
             ctx.beginPath();
-            ctx.arc(x, y, size, 0, Math.PI * 2);
+            ctx.arc(0, 0, size, 0, Math.PI * 2);
             ctx.fill();
+            ctx.restore();
         }
         ctx.restore();
     }
