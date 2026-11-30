@@ -9,6 +9,36 @@ import { GOLD, HIT_GLOW, SPRITE, AURA } from '../data/config.js';
 import { Sprite } from '../utils/Sprite.js';
 
 export class Enemy {
+    // 색상 실루엣 캔버스 캐시 (림라이트용, "키" → 캔버스)
+    static _silCache = new Map();
+
+    /**
+     * 원본 이미지의 알파 모양을 지정 색으로 채운 실루엣 캔버스를 만든다 (캐시).
+     * - 림라이트(백라이트 후광)용 — 캐릭터 윤곽을 그대로 빛나게
+     * @param {string} key - 캐시 키 (경로+색)
+     * @param {HTMLImageElement} img - 원본 이미지
+     * @param {string} fill - 채울 색 (예: 'rgb(150,45,235)')
+     * @returns {HTMLCanvasElement|null}
+     */
+    static _silhouette(key, img, fill) {
+        let c = Enemy._silCache.get(key);
+        if (c) return c;
+        try {
+            c = document.createElement('canvas');
+            c.width = img.width;
+            c.height = img.height;
+            const g = c.getContext('2d');
+            g.drawImage(img, 0, 0);
+            g.globalCompositeOperation = 'source-in';  // 알파 모양만 남기고 단색
+            g.fillStyle = fill;
+            g.fillRect(0, 0, c.width, c.height);
+            Enemy._silCache.set(key, c);
+            return c;
+        } catch (e) {
+            return null;
+        }
+    }
+
     constructor() {
         // ===== 위치/크기 =====
         this.x = 0;
@@ -148,6 +178,52 @@ export class Enemy {
             ctx.fill();
             ctx.restore();
         }
+        ctx.restore();
+    }
+
+    /**
+     * 림라이트(백라이트 후광) — 캐릭터 실루엣을 보라로 블러 처리해 뒤에 깔아
+     * 몸·망토 윤곽을 그대로 빛나게 한다. (대칭 타원 후광 ❌ → 실루엣을 감싸는 광)
+     * - 스프라이트 draw와 동일한 기하(top=(footY+bob)-h, left=cx-w/2, cx기준 반전) 사용
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Sprite} sprite - 대상 스프라이트
+     * @param {number} cx - 화면 중심 X
+     * @param {number} footY - 발밑 Y
+     * @param {number} spriteH - 스프라이트 높이
+     * @param {number} bob - 들썩임 오프셋
+     * @param {boolean} flip - 좌우 반전 여부
+     * @param {Object} acfg - AURA 설정(rim* 사용)
+     */
+    _renderRimLight(ctx, sprite, cx, footY, spriteH, bob, flip, acfg) {
+        if (!sprite || !sprite.ready || !sprite.img || !acfg.rimAlpha) return;
+        const img = sprite.img;
+        const sil = Enemy._silhouette(`rim|${acfg.rimColor}|${img.src}`, img, `rgb(${acfg.rimColor})`);
+        if (!sil) return;
+
+        const w = spriteH * (img.width / img.height);
+        const h = spriteH;
+        const top = (footY + bob) - h;
+        const left = cx - w / 2;
+        const t = performance.now() / 1000;
+        const pulse = 0.82 + 0.18 * Math.sin(t * 2.4);   // 은은한 맥동
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        if (flip) { ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.translate(-cx, 0); }
+
+        // ① 바깥 소프트 글로우: 실루엣 확대 + 큰 블러 → 윤곽 밖으로 번지는 후광
+        const gw = w * acfg.rimGrow;
+        const gh = h * acfg.rimGrow;
+        ctx.filter = `blur(${acfg.rimBlur}px)`;
+        ctx.globalAlpha = acfg.rimAlpha * pulse;
+        ctx.drawImage(sil, left - gw, top - gh, w + gw * 2, h + gh * 2);
+
+        // ② 안쪽 또렷한 림: 작은 블러 → 윤곽선 자체가 빛남
+        ctx.filter = `blur(${acfg.rimInnerBlur}px)`;
+        ctx.globalAlpha = acfg.rimInnerAlpha * pulse;
+        ctx.drawImage(sil, left, top, w, h);
+
+        ctx.filter = 'none';
         ctx.restore();
     }
 
@@ -425,8 +501,14 @@ export class Enemy {
         const pulse = 0.5 + 0.5 * Math.sin(t * 3.1);
         const auraCY = footY - spriteH * 0.45;
 
-        // ===== 보라색 연기 오러: 발밑에서 안개처럼 랜덤하게 피어오름 (더 공포스럽게) =====
+        // 들썩임(스프라이트/림라이트 공통)
+        const bob = Math.sin(this._animTime * SPRITE.BOB_SPEED) * SPRITE.BOB_AMPLITUDE;
+
+        // ===== 보라색 연기 오러: 발밑에서 안개처럼 랜덤하게 피어오름 =====
         this._updateAndRenderAura(ctx, screen.x, footY, spriteH || this.radius * 4.2, AURA.DRACULA);
+
+        // ===== 림라이트: 실루엣 윤곽을 보라로 빛나게 (몸을 감싸는 백라이트) =====
+        this._renderRimLight(ctx, sprite, screen.x, footY, spriteH, bob, !this.facingRight, AURA.DRACULA);
 
         // ===== 적중 글로우 아웃라인 (무기 색상) =====
         if (this._glowTimer > 0) {
@@ -441,7 +523,6 @@ export class Enemy {
         }
 
         // ===== 스프라이트 (발밑 그림자 포함) =====
-        const bob = Math.sin(this._animTime * SPRITE.BOB_SPEED) * SPRITE.BOB_AMPLITUDE;
         const drawn = sprite && sprite.draw(ctx, screen.x, footY, {
             height: spriteH,
             flip: !this.facingRight,
