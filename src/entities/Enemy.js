@@ -9,6 +9,9 @@ import { GOLD, HIT_GLOW, SPRITE } from '../data/config.js';
 import { Sprite } from '../utils/Sprite.js';
 
 export class Enemy {
+    // 빨간 실루엣 캔버스 캐시 (드라큘라 오러용, 경로별 1개)
+    static _redSilCache = new Map();
+
     constructor() {
         // ===== 위치/크기 =====
         this.x = 0;
@@ -40,6 +43,32 @@ export class Enemy {
         // ===== 스프라이트 렌더용 =====
         this.facingRight = true;    // 바라보는 방향 (좌우 반전용)
         this._animTime = 0;         // 애니메이션 시간 (들썩임용)
+    }
+
+    /**
+     * 빨간 실루엣 캔버스를 만든다 (원본 알파 모양 → 빨강 채우기). 경로별 캐시.
+     * - 드라큘라 "피어오르는 붉은 오러"용
+     * @param {string} src - 이미지 경로(캐시 키)
+     * @param {HTMLImageElement} img - 원본 이미지
+     * @returns {HTMLCanvasElement|null}
+     */
+    static _redSilhouette(src, img) {
+        let c = Enemy._redSilCache.get(src);
+        if (c) return c;
+        try {
+            c = document.createElement('canvas');
+            c.width = img.width;
+            c.height = img.height;
+            const g = c.getContext('2d');
+            g.drawImage(img, 0, 0);
+            g.globalCompositeOperation = 'source-in';   // 알파 모양만 남기고 빨강
+            g.fillStyle = '#e82a30';
+            g.fillRect(0, 0, c.width, c.height);
+            Enemy._redSilCache.set(src, c);
+            return c;
+        } catch (e) {
+            return null;
+        }
     }
 
     /**
@@ -302,22 +331,61 @@ export class Enemy {
         const footY = screen.y + this.radius * SPRITE.ENEMY_FOOT_MUL;
 
         // 맥동 (0~1)
-        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 320);
+        const t = performance.now() / 1000;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 3.1);
 
-        // ===== 붉은 오러 (몸통 중심, 가산 혼합, 맥동) — 최종보스 임팩트 =====
-        const auraCY = footY - spriteH * 0.5;
-        const auraR = (spriteH > 0 ? spriteH * 0.55 : this.radius * 2.6) * (0.9 + 0.1 * pulse);
+        // ===== 붉은 오러: 체형(실루엣) 형태로 안개처럼 피어오르며 증발 =====
+        // 1) 은은한 바닥 글로우 (크게) — 상시 존재감
+        const auraCY = footY - spriteH * 0.45;
+        const auraR = (spriteH > 0 ? spriteH * 0.72 : this.radius * 3.2) * (0.92 + 0.08 * pulse);
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        const aura = ctx.createRadialGradient(screen.x, auraCY, auraR * 0.12, screen.x, auraCY, auraR);
-        aura.addColorStop(0, `rgba(235, 45, 50, ${0.46 + 0.18 * pulse})`);
-        aura.addColorStop(0.5, `rgba(180, 20, 35, ${0.24 + 0.1 * pulse})`);
-        aura.addColorStop(1, 'rgba(130, 0, 25, 0)');
-        ctx.fillStyle = aura;
+        const glow = ctx.createRadialGradient(screen.x, auraCY, auraR * 0.1, screen.x, auraCY, auraR);
+        glow.addColorStop(0, `rgba(215, 35, 45, ${0.26 + 0.1 * pulse})`);
+        glow.addColorStop(0.55, `rgba(160, 15, 30, ${0.12 + 0.05 * pulse})`);
+        glow.addColorStop(1, 'rgba(120, 0, 20, 0)');
+        ctx.fillStyle = glow;
         ctx.beginPath();
         ctx.arc(screen.x, auraCY, auraR, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+
+        // 2) 빨간 실루엣이 위로 피어오르며 커지고 사라짐 (여러 겹, 위상차 → 끊임없는 연기)
+        const redSil = (sprite && sprite.ready) ? Enemy._redSilhouette(sp.src, sprite.img) : null;
+        if (redSil) {
+            const LAYERS = 5;
+            const period = 2.4;            // 한 겹이 피어올라 사라지는 주기(초)
+            const imgRatio = redSil.width / redSil.height;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            for (let i = 0; i < LAYERS; i++) {
+                const prog = ((t / period) + i / LAYERS) % 1;   // 0→1 순환
+                const fadeIn = Math.min(1, prog * 5);           // 시작부 팝 방지
+                const alpha = (1 - prog) * fadeIn * 0.5;
+                if (alpha <= 0.01) continue;
+
+                const rise = prog * spriteH * 0.7;              // 위로 상승
+                const sway = Math.sin(t * 1.6 + i * 1.9) * spriteH * 0.07 * prog; // 좌우 일렁
+                const scale = 1 + prog * 0.45;                  // 커지며 흩어짐
+                const h = spriteH * scale;
+                const w = h * imgRatio;
+                const cx = screen.x + sway;
+                const top = (footY - rise) - h;
+
+                ctx.globalAlpha = alpha;
+                ctx.shadowColor = 'rgba(230, 40, 45, 0.9)';
+                ctx.shadowBlur = 10 + prog * 22;                // 올라갈수록 뭉개져 연기처럼
+                if (!this.facingRight) {
+                    ctx.save();
+                    ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.translate(-cx, 0);
+                    ctx.drawImage(redSil, cx - w / 2, top, w, h);
+                    ctx.restore();
+                } else {
+                    ctx.drawImage(redSil, cx - w / 2, top, w, h);
+                }
+            }
+            ctx.restore();
+        }
 
         // ===== 적중 글로우 아웃라인 (무기 색상) =====
         if (this._glowTimer > 0) {
