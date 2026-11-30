@@ -5,13 +5,10 @@
  * - 오브젝트 풀에서 재사용된다
  */
 import { normalize } from '../utils/MathUtils.js';
-import { GOLD, HIT_GLOW, SPRITE } from '../data/config.js';
+import { GOLD, HIT_GLOW, SPRITE, AURA } from '../data/config.js';
 import { Sprite } from '../utils/Sprite.js';
 
 export class Enemy {
-    // 빨간 실루엣 캔버스 캐시 (드라큘라 오러용, 경로별 1개)
-    static _redSilCache = new Map();
-
     constructor() {
         // ===== 위치/크기 =====
         this.x = 0;
@@ -34,6 +31,12 @@ export class Enemy {
         this.flashTimer = 0;        // 피격 시 흰색 깜빡
         this.knockbackX = 0;        // 넉백 속도 X
         this.knockbackY = 0;        // 넉백 속도 Y
+        this.knockbackMul = 1;      // 넉백 저항 배율 (보스/드라큘라는 낮게)
+
+        // ===== 오러(연기) 상태 — 보스/드라큘라 전용 =====
+        this._auraP = [];           // 피어오르는 연기 입자 배열
+        this._auraLast = 0;         // 마지막 오러 갱신 시각(ms)
+        this._auraAcc = 0;          // 입자 생성 누적치
 
         // ===== 적중 글로우 이펙트 =====
         this._glowTimer = 0;        // 글로우 남은 시간
@@ -46,29 +49,90 @@ export class Enemy {
     }
 
     /**
-     * 빨간 실루엣 캔버스를 만든다 (원본 알파 모양 → 빨강 채우기). 경로별 캐시.
-     * - 드라큘라 "피어오르는 붉은 오러"용
-     * @param {string} src - 이미지 경로(캐시 키)
-     * @param {HTMLImageElement} img - 원본 이미지
-     * @returns {HTMLCanvasElement|null}
+     * 보스/드라큘라 발밑에서 "진짜 연기처럼" 랜덤하게 피어오르는 오러를 갱신+렌더한다.
+     * - 각 입자는 발밑에서 생성 → 위로 상승하며 수평 표류 + 난류(sin) 일렁임 → 커지며 흩어져 소멸
+     * - 입자마다 수명/크기/속도/위상이 랜덤 → 결정론적 반복 없이 유동적인 연기
+     * - 완전 가산 혼합(lighter)의 방사형 그라디언트 → 안개처럼 투명하게 증발
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {number} cx - 중심 화면 X
+     * @param {number} footY - 발밑 화면 Y (여기서부터 피어오름)
+     * @param {number} spriteH - 스프라이트 높이(px) — 모든 비율의 기준
+     * @param {Object} acfg - AURA.BOSS / AURA.DRACULA 설정
      */
-    static _redSilhouette(src, img) {
-        let c = Enemy._redSilCache.get(src);
-        if (c) return c;
-        try {
-            c = document.createElement('canvas');
-            c.width = img.width;
-            c.height = img.height;
-            const g = c.getContext('2d');
-            g.drawImage(img, 0, 0);
-            g.globalCompositeOperation = 'source-in';   // 알파 모양만 남기고 빨강
-            g.fillStyle = '#e82a30';
-            g.fillRect(0, 0, c.width, c.height);
-            Enemy._redSilCache.set(src, c);
-            return c;
-        } catch (e) {
-            return null;
+    _updateAndRenderAura(ctx, cx, footY, spriteH, acfg) {
+        if (spriteH <= 0) return;
+
+        // --- dt 계산 (화면 복귀 시 큰 점프 방지: 0.05초로 클램프) ---
+        const now = performance.now();
+        let dt = this._auraLast ? (now - this._auraLast) / 1000 : 0;
+        this._auraLast = now;
+        if (dt > 0.05) dt = 0.05;
+        if (dt < 0) dt = 0;
+
+        const P = this._auraP;
+
+        // --- 입자 생성 (초당 rate개, 생성 타이밍/속성 랜덤) ---
+        this._auraAcc += dt * acfg.rate;
+        while (this._auraAcc >= 1) {
+            this._auraAcc -= 1;
+            if (P.length < 80) {
+                P.push({
+                    ox: (Math.random() - 0.5) * spriteH * acfg.spread,      // 발밑 좌우 시작점
+                    vx: (Math.random() - 0.5) * acfg.drift,                 // 수평 표류 속도(px/s)
+                    life: 0,
+                    max: acfg.life * (0.7 + Math.random() * 0.6),           // 수명(랜덤)
+                    size0: spriteH * acfg.size * (0.6 + Math.random() * 0.9), // 기본 크기(랜덤)
+                    phase: Math.random() * Math.PI * 2,                     // 일렁임 위상
+                    freq: 1.2 + Math.random() * 1.8,                        // 일렁임 속도
+                    sway: spriteH * (0.04 + Math.random() * 0.1),           // 일렁임 폭
+                    rise: acfg.rise * (0.8 + Math.random() * 0.5),          // 개별 상승 높이(랜덤)
+                });
+            }
         }
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const col = acfg.color;
+
+        // --- 발밑 상시 글로우 (존재감) ---
+        if (acfg.baseGlow > 0) {
+            const gr = spriteH * 0.5;
+            const bg = ctx.createRadialGradient(cx, footY - gr * 0.3, 0, cx, footY - gr * 0.3, gr);
+            bg.addColorStop(0, `rgba(${col}, ${acfg.baseGlow})`);
+            bg.addColorStop(1, `rgba(${col}, 0)`);
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.arc(cx, footY - gr * 0.3, gr, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // --- 입자 갱신 + 그리기 ---
+        const ts = now / 1000;
+        for (let i = P.length - 1; i >= 0; i--) {
+            const p = P[i];
+            p.life += dt;
+            const prog = p.life / p.max;        // 0 → 1
+            if (prog >= 1) { P.splice(i, 1); continue; }
+
+            // 위치: 발밑에서 상승 + 수평 표류 + 난류 일렁임 (올라갈수록 커짐)
+            const rise = prog * spriteH * p.rise;
+            const turb = Math.sin(ts * p.freq + p.phase) * p.sway * prog;
+            const x = cx + p.ox + p.vx * p.life + turb;
+            const y = footY - rise;
+            const size = p.size0 * (0.5 + prog * 1.4);
+            const a = acfg.alpha * Math.sin(prog * Math.PI);  // 0 → peak → 0 (부드럽게 피었다 사라짐)
+            if (a <= 0.01) continue;
+
+            const g = ctx.createRadialGradient(x, y, 0, x, y, size);
+            g.addColorStop(0, `rgba(${col}, ${a})`);
+            g.addColorStop(0.5, `rgba(${col}, ${a * 0.4})`);
+            g.addColorStop(1, `rgba(${col}, 0)`);
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(x, y, size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
     }
 
     /**
@@ -93,9 +157,14 @@ export class Enemy {
         this.flashTimer = 0;
         this.knockbackX = 0;
         this.knockbackY = 0;
+        this.knockbackMul = (stats.KNOCKBACK_MUL !== undefined) ? stats.KNOCKBACK_MUL : 1;
         this._glowTimer = 0;
         this._glowColor = '#ffffff';
         this._lastHitColor = null;
+        // 오러 입자 초기화 (풀 재사용 시 이전 보스 잔상 방지)
+        this._auraP.length = 0;
+        this._auraLast = 0;
+        this._auraAcc = 0;
     }
 
     /**
@@ -183,6 +252,11 @@ export class Enemy {
         const spriteH = sp ? this.radius * sp.heightMul : 0;
         const bob = Math.sin(this._animTime * SPRITE.BOB_SPEED) * SPRITE.BOB_AMPLITUDE;
 
+        // 보스 → 적색 연기 오러 (스프라이트 뒤에서 피어오름)
+        if (this.type === 'BOSS') {
+            this._updateAndRenderAura(ctx, screen.x, footY, spriteH || this.radius * 4, AURA.BOSS);
+        }
+
         const drawn = sprite && sprite.draw(ctx, screen.x, footY, {
             height: spriteH,
             flip: !this.facingRight,
@@ -244,11 +318,11 @@ export class Enemy {
             this._lastHitColor = hitColor;
         }
 
-        // 넉백 (공격 반대 방향으로 밀기)
+        // 넉백 (공격 반대 방향으로 밀기) — 보스/드라큘라는 저항 배율로 거의 안 밀림
         if (fromX !== undefined && fromY !== undefined) {
             const dir = normalize(this.x - fromX, this.y - fromY);
-            this.knockbackX = dir.x * 200;
-            this.knockbackY = dir.y * 200;
+            this.knockbackX = dir.x * 200 * this.knockbackMul;
+            this.knockbackY = dir.y * 200 * this.knockbackMul;
         }
 
         return this.hp <= 0;
@@ -333,59 +407,10 @@ export class Enemy {
         // 맥동 (0~1)
         const t = performance.now() / 1000;
         const pulse = 0.5 + 0.5 * Math.sin(t * 3.1);
-
-        // ===== 붉은 오러: 체형(실루엣) 형태로 안개처럼 피어오르며 증발 =====
-        // 1) 은은한 바닥 글로우 (크게) — 상시 존재감
         const auraCY = footY - spriteH * 0.45;
-        const auraR = (spriteH > 0 ? spriteH * 0.72 : this.radius * 3.2) * (0.92 + 0.08 * pulse);
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        const glow = ctx.createRadialGradient(screen.x, auraCY, auraR * 0.1, screen.x, auraCY, auraR);
-        glow.addColorStop(0, `rgba(215, 35, 45, ${0.26 + 0.1 * pulse})`);
-        glow.addColorStop(0.55, `rgba(160, 15, 30, ${0.12 + 0.05 * pulse})`);
-        glow.addColorStop(1, 'rgba(120, 0, 20, 0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(screen.x, auraCY, auraR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
 
-        // 2) 빨간 실루엣이 위로 피어오르며 커지고 사라짐 (여러 겹, 위상차 → 끊임없는 연기)
-        const redSil = (sprite && sprite.ready) ? Enemy._redSilhouette(sp.src, sprite.img) : null;
-        if (redSil) {
-            const LAYERS = 5;
-            const period = 2.4;            // 한 겹이 피어올라 사라지는 주기(초)
-            const imgRatio = redSil.width / redSil.height;
-            ctx.save();
-            ctx.globalCompositeOperation = 'lighter';
-            for (let i = 0; i < LAYERS; i++) {
-                const prog = ((t / period) + i / LAYERS) % 1;   // 0→1 순환
-                const fadeIn = Math.min(1, prog * 5);           // 시작부 팝 방지
-                const alpha = (1 - prog) * fadeIn * 0.5;
-                if (alpha <= 0.01) continue;
-
-                const rise = prog * spriteH * 0.7;              // 위로 상승
-                const sway = Math.sin(t * 1.6 + i * 1.9) * spriteH * 0.07 * prog; // 좌우 일렁
-                const scale = 1 + prog * 0.45;                  // 커지며 흩어짐
-                const h = spriteH * scale;
-                const w = h * imgRatio;
-                const cx = screen.x + sway;
-                const top = (footY - rise) - h;
-
-                ctx.globalAlpha = alpha;
-                ctx.shadowColor = 'rgba(230, 40, 45, 0.9)';
-                ctx.shadowBlur = 10 + prog * 22;                // 올라갈수록 뭉개져 연기처럼
-                if (!this.facingRight) {
-                    ctx.save();
-                    ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.translate(-cx, 0);
-                    ctx.drawImage(redSil, cx - w / 2, top, w, h);
-                    ctx.restore();
-                } else {
-                    ctx.drawImage(redSil, cx - w / 2, top, w, h);
-                }
-            }
-            ctx.restore();
-        }
+        // ===== 보라색 연기 오러: 발밑에서 안개처럼 랜덤하게 피어오름 (더 공포스럽게) =====
+        this._updateAndRenderAura(ctx, screen.x, footY, spriteH || this.radius * 4.2, AURA.DRACULA);
 
         // ===== 적중 글로우 아웃라인 (무기 색상) =====
         if (this._glowTimer > 0) {

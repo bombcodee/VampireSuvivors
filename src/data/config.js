@@ -62,6 +62,36 @@ export const SPRITE = {
     },
 };
 
+// ===== 보스 오러(연기) 설정 =====
+// 보스/드라큘라 발밑에서 "진짜 연기처럼" 랜덤하게 피어오르는 가산(lighter) 오러.
+// 수치는 대부분 스프라이트 높이(spriteH) 기준 비율. (Enemy._updateAndRenderAura 사용)
+export const AURA = {
+    // 보스(데스나이트) — 적색 오러 "살짝"
+    BOSS: {
+        color: '210, 45, 50',   // 적색
+        rate: 16,               // 초당 생성 입자 수
+        life: 1.3,              // 입자 수명(초, 개별 ±랜덤)
+        rise: 0.95,             // 상승 높이 = spriteH × 이 값
+        spread: 0.42,           // 발밑 좌우 시작 퍼짐 (× spriteH)
+        size: 0.26,             // 입자 기본 크기 (× spriteH)
+        alpha: 0.38,            // 최대 투명도 (살짝 → 낮게)
+        drift: 18,              // 수평 표류 속도 범위(px/s)
+        baseGlow: 0.0,          // 발밑 상시 글로우 (0=없음)
+    },
+    // 드라큘라(최종보스) — 보라색, 더 공포스럽게 (크고 짙고 길게)
+    DRACULA: {
+        color: '150, 35, 205',  // 보라
+        rate: 30,
+        life: 1.7,
+        rise: 1.3,              // 더 길게 피어오름
+        spread: 0.5,
+        size: 0.32,
+        alpha: 0.6,
+        drift: 24,
+        baseGlow: 0.24,         // 발밑 보라 글로우 상시 (존재감)
+    },
+};
+
 // ===== 맵 소품(장식) 설정 =====
 // 무한 월드에 결정론적 스캐터로 배치 (셀 해시). 순수 장식(충돌 없음).
 export const DECOR = {
@@ -150,6 +180,7 @@ export const ENEMY = {
         RADIUS: 40,
         COLOR: '#ff1744',       // 진한 빨강
         EXP_VALUE: 50,
+        KNOCKBACK_MUL: 0.22,    // 넉백 저항 (일반 적 1.0 → 보스는 거의 안 밀림)
     },
     // 최종 보스 (드라큘라) — 20분에 등장, 처치해야 승리
     DRACULA: {
@@ -159,6 +190,7 @@ export const ENEMY = {
         RADIUS: 50,             // 보스(40)보다 큼
         COLOR: '#4a0080',       // 어두운 보라색 (드라큘라 느낌)
         EXP_VALUE: 200,
+        KNOCKBACK_MUL: 0.12,    // 최종보스 → 넉백 거의 무시 (압박감)
     },
 };
 

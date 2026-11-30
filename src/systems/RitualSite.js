@@ -24,6 +24,7 @@ export class RitualSite {
         this.outcome = null;    // 이번 제단의 결과(미리 롤해둠)
         this.vanishT = 0;       // 증발 연출 남은 시간
         this._pulse = 0;        // 발광 맥동용 시간
+        this._dust = null;      // 증발 시 흩날리는 가루 입자 배열
 
         // 가중치 누적 테이블 (결과 선택용)
         this._cum = [];
@@ -181,9 +182,30 @@ export class RitualSite {
             game.particles.emit(this.x, this.y, 'LEVELUP_RING', `rgb(${this.outcome.color})`);
         }
 
-        // 증발 연출 시작
+        // 증발 연출 시작 — 마법진이 "가루(분자)로 흩날리며" 사라지도록 입자 생성
+        this._buildDust();
         this.state = 'vanishing';
         this.vanishT = RITUAL.VANISH_TIME;
+    }
+
+    /**
+     * 증발용 가루 입자를 만든다 — 펜타그램 표면 곳곳에서 바깥+위로 흩날림
+     */
+    _buildDust() {
+        const N = 64;
+        const spread = RITUAL.TILE_SIZE * 0.38;  // 시작 위치 퍼짐(펜타그램 반경 정도)
+        this._dust = [];
+        for (let i = 0; i < N; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const spd = 30 + Math.random() * 130;    // 바깥으로 퍼지는 속도(px/s)
+            this._dust.push({
+                rx: (Math.random() - 0.5) * 2 * spread,   // 펜타그램 위 시작점
+                ry: (Math.random() - 0.5) * 2 * spread,
+                vx: Math.cos(a) * spd,
+                vy: Math.sin(a) * spd - (45 + Math.random() * 90),  // 위로 흩날림 bias
+                size: 1.5 + Math.random() * 3.5,
+            });
+        }
     }
 
     /**
@@ -207,21 +229,16 @@ export class RitualSite {
                 return; // 화면 밖이면 마법진 본체는 생략
             }
         }
-        const colorRGB = this.revealed && this.outcome ? this.outcome.color : RITUAL.IDLE_COLOR;
-
-        // 증발 연출: 떠오르며 커지고 사라짐
-        let alpha = 1, scale = 1, lift = 0;
+        // 증발 연출: 마법진이 가루(분자)로 흩날리며 사라짐 (별도 경로)
         if (this.state === 'vanishing') {
-            const t = 1 - (this.vanishT / RITUAL.VANISH_TIME); // 0 → 1
-            alpha = 1 - t;
-            scale = 1 + t * 0.6;
-            lift = -t * 70;     // 위로 떠오름
+            this._renderVanish(ctx, s);
+            return;
         }
 
+        const colorRGB = this.revealed && this.outcome ? this.outcome.color : RITUAL.IDLE_COLOR;
+
         ctx.save();
-        ctx.translate(s.x, s.y + lift);
-        ctx.scale(scale, scale);
-        ctx.globalAlpha = alpha;
+        ctx.translate(s.x, s.y);
 
         // 1) 색 글로우 (가산 혼합, 맥동) — 결과 색을 뚜렷하게 보여줌
         const pulse = 0.6 + 0.4 * Math.sin(this._pulse * 4);
@@ -264,6 +281,56 @@ export class RitualSite {
         }
 
         ctx.restore();
+    }
+
+    /**
+     * 증발 연출 렌더 — 마법진이 빠르게 바스러지며 가루(분자)로 흩날려 사라진다
+     * (위로 통째로 떠오르는 느낌 ❌ → 제자리에서 입자로 분해)
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {{x:number,y:number}} s - 제단 화면 좌표
+     */
+    _renderVanish(ctx, s) {
+        const colorRGB = this.outcome ? this.outcome.color : RITUAL.IDLE_COLOR;
+        const total = RITUAL.VANISH_TIME;
+        const el = total - this.vanishT;        // 경과 시간(초)
+        const t = Math.min(1, el / total);      // 0 → 1
+
+        // 1) 마법진 본체: 앞쪽 45% 동안 빠르게 바스러져 사라짐 (상승 없음)
+        const fade = Math.max(0, 1 - t / 0.45);
+        const sprite = Sprite.get(RITUAL.SRC);
+        if (fade > 0 && sprite && sprite.ready && sprite.img) {
+            const w = RITUAL.TILE_SIZE;
+            const h = w * (sprite.img.height / sprite.img.width);
+            const drawSrc = (this.revealed && this.outcome)
+                ? this._tinted(sprite.img, this.outcome.color)
+                : sprite.img;
+            ctx.save();
+            ctx.globalAlpha = fade;
+            ctx.drawImage(drawSrc, s.x - w / 2, s.y - h / 2, w, h);
+            ctx.restore();
+        }
+
+        // 2) 가루 입자: 펜타그램 곳곳에서 바깥+위로 흩날리며 증발 (가산 혼합)
+        if (this._dust) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            for (const d of this._dust) {
+                const x = s.x + d.rx + d.vx * el;
+                const y = s.y + d.ry + d.vy * el + 55 * el * el;  // 약한 중력으로 포물선
+                const a = (1 - t) * 0.9;
+                if (a <= 0.01) continue;
+                const r = d.size * (1 - t * 0.45) * 2.2;
+                if (r <= 0.2) continue;
+                const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+                g.addColorStop(0, `rgba(${colorRGB}, ${a})`);
+                g.addColorStop(1, `rgba(${colorRGB}, 0)`);
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
     }
 
     /**
