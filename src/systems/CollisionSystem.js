@@ -130,7 +130,7 @@ export class CollisionSystem {
                 // 경험치 획득
                 const leveledUp = player.addExp(gem.value);
                 game.sound.play('pickup');
-                game.particles.emit(gem.x, gem.y, 'GEM_SPARKLE');
+                game.particles.emit(gem.x, gem.y, 'GEM_SPARKLE', gem.pickupColor);
 
                 // 보석 비활성화 (풀에 반환)
                 gem.active = false;

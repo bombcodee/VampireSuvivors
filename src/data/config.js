@@ -424,12 +424,30 @@ export const EXP = {
     // 경험치 값별 보석 등급 (값 ≤ max 인 첫 등급 적용)
     // size=반경, main=윗면, light=하이라이트면, dark=아랫면, glow="r,g,b"(발광), pulse=맥동
     GEM_TIERS: [
-        { max: 2,        size: 6.5, main: '#29b6f6', light: '#81d4fa', dark: '#0277bd', glow: '79,195,247',  pulse: false }, // 파랑 (박쥐1)
-        { max: 4,        size: 8,   main: '#69f0ae', light: '#b9f6ca', dark: '#2e9e6b', glow: '105,240,174', pulse: false }, // 초록 (좀비3)
-        { max: 9,        size: 9.5, main: '#b388ff', light: '#e1b4ff', dark: '#7c4dff', glow: '179,136,255', pulse: false }, // 보라 (해골5)
-        { max: 99,       size: 12,  main: '#ffd54f', light: '#fff59d', dark: '#ff8f00', glow: '255,193,7',   pulse: true  }, // 금 (보스50)
-        { max: Infinity, size: 15,  main: '#ff8a65', light: '#ffccbc', dark: '#e64a19', glow: '255,61,0',    pulse: true  }, // 주황금 (드라큘라200)
+        { max: 2,        size: 4.6,  main: '#29b6f6', light: '#81d4fa', dark: '#0277bd', glow: '79,195,247',  pulse: false }, // 파랑 (박쥐1)
+        { max: 4,        size: 5.6,  main: '#69f0ae', light: '#b9f6ca', dark: '#2e9e6b', glow: '105,240,174', pulse: false }, // 초록 (좀비3)
+        { max: 9,        size: 6.65, main: '#b388ff', light: '#e1b4ff', dark: '#7c4dff', glow: '179,136,255', pulse: false }, // 보라 (해골5)
+        { max: 99,       size: 8.4,  main: '#ffd54f', light: '#fff59d', dark: '#ff8f00', glow: '255,193,7',   pulse: true  }, // 금 (보스50)
+        { max: Infinity, size: 10.5, main: '#ff8a65', light: '#ffccbc', dark: '#e64a19', glow: '255,61,0',    pulse: true  }, // 주황금 (드라큘라200)
     ],
+    // 영혼 불꽃 프레임 애니메이션 (흰색 시트 1×8 → 등급색 틴팅)
+    // 여러 후보 세트 — 디버그 J키로 순환하며 비교 후 하나로 고정 예정
+    SOUL_SHEETS: [
+        'assets/effects/soul_sheet.png',    // set1
+        'assets/effects/soul_sheet_b.png',  // set2
+        'assets/effects/soul_sheet_c.png',  // set3
+    ],
+    SOUL_SHEET_INDEX: 1,      // 활성 세트 인덱스 (set2 확정)
+    SOUL_FRAMES: 8,           // 시트 프레임 수(가로 배열)
+    // 중심 부피감 — 불꽃 가운데에 가산 코어를 겹쳐 꽉 찬 느낌. 세트별로 분리.
+    // r=반경(w대비), y=밑동에서 높이(h대비), alpha=세기
+    SOUL_CORE: [
+        { r: 0.34, y: 0.42, alpha: 0.36 },  // set1 — 부피감 ↑
+        { r: 0.34, y: 0.42, alpha: 0.36 },  // set2 — 부피감 ↑
+        { r: 0.30, y: 0.42, alpha: 0.26 },  // set3 — 기존 유지
+    ],
+    SOUL_FPS: 11,             // 초당 프레임 (불꽃 재생 속도)
+    SOUL_SCALE: 3.21,         // 그릴 높이 = tier.size × 이 값 (set1·2·3 공통 +7%)
 };
 
 // ===== UI 설정 =====

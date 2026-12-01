@@ -9,6 +9,11 @@ import { distance, normalize } from '../utils/MathUtils.js';
 import { EXP } from '../data/config.js';
 
 export class Gem {
+    // ===== 영혼 불꽃 스프라이트 (모든 보석 공유) =====
+    static _img = null;                 // 현재 활성 시트 이미지
+    static _tintCache = new Map();      // 등급색별 틴팅 캔버스 캐시
+    static _sheetIndex = EXP.SOUL_SHEET_INDEX;  // 활성 세트 인덱스 (디버그 J로 전환)
+
     constructor() {
         // ===== 위치/크기 =====
         this.x = 0;
@@ -97,58 +102,86 @@ export class Gem {
         const screen = camera.worldToScreen(this.x, this.y);
         const displayY = screen.y + this._bobOffset;
 
-        ctx.save();
-
-        // 소멸 전 깜빡임 (남은 수명이 BLINK_TIME 이하일 때)
+        // 소멸 전 깜빡임 (남은 수명이 BLINK_TIME 이하일 때, 0.15초 간격)
         if (this.lifetime <= EXP.GEM_BLINK_TIME) {
-            // 빠르게 깜빡 (0.15초 간격)
-            if (Math.floor(this.lifetime * 6.67) % 2 === 0) {
-                ctx.restore();
-                return;
-            }
+            if (Math.floor(this.lifetime * 6.67) % 2 === 0) return;
         }
 
         // 경험치 값에 맞는 등급 선택 (값 ≤ max 인 첫 등급)
         const tier = this._pickTier(this.value);
-        const s = tier.size;
+        const img = Gem._loadImg();
 
+        // 이미지 로딩 전 폴백: 간단한 발광 점
+        if (!img.complete || !img.naturalWidth) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = `rgba(${tier.glow}, 0.85)`;
+            ctx.beginPath();
+            ctx.arc(screen.x, displayY, tier.size * 0.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            return;
+        }
+
+        // ===== 프레임 선택 =====
+        const N = EXP.SOUL_FRAMES;
+        const fw = img.naturalWidth / N;   // 프레임 한 칸 가로
+        const fh = img.naturalHeight;      // 프레임 세로
+        const h = tier.size * EXP.SOUL_SCALE;
+        const w = h * (fw / fh);
+
+        const t = performance.now() / 1000;
+        const ph = this._bobTimer;
+        // 현재 프레임 — 보석마다 위상(ph)이 달라 제각각 타오름
+        let frame = Math.floor(t * EXP.SOUL_FPS + ph * 2.0) % N;
+        if (frame < 0) frame += N;
+        const srcX = frame * fw;
+
+        const bright = 0.82 + 0.18 * (0.5 + 0.5 * Math.sin(t * 6 + ph * 2)); // 오러 은은한 맥동
+        const colored = Gem._tintedSheet(tier.main);
+
+        ctx.save();
         ctx.translate(screen.x, displayY);
 
-        // ① 외곽 발광 (가산 혼합) — 고등급은 맥동. 그라디언트 없이 반투명 원 2겹으로 저비용
-        const pulse = tier.pulse ? (0.72 + 0.28 * Math.sin(performance.now() / 1000 * 5)) : 1;
+        // ① 뒤쪽 오러 글로우 (가산)
         ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = `rgba(${tier.glow}, ${0.22 * pulse})`;
+        ctx.fillStyle = `rgba(${tier.glow}, ${0.13 * bright})`;
         ctx.beginPath();
-        ctx.arc(0, 0, s * 1.8, 0, Math.PI * 2);
+        ctx.ellipse(0, -h * 0.45, w * 0.5, h * 0.52, 0, 0, Math.PI * 2);
         ctx.fill();
+
+        // ①.5 중심 코어 매스 (부피감) — 가운데에 가산 2겹을 겹쳐 꽉 찬 덩어리감 (세트별 설정)
+        const core = EXP.SOUL_CORE[Gem._sheetIndex] || EXP.SOUL_CORE[0];
+        const coreY = -h * core.y;
+        ctx.fillStyle = `rgba(${tier.glow}, ${core.alpha * bright})`;
         ctx.beginPath();
-        ctx.arc(0, 0, s * 1.0, 0, Math.PI * 2);   // 중심부 밝기 보강
+        ctx.ellipse(0, coreY, w * core.r, h * core.r * 0.95, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = `rgba(${tier.glow}, ${core.alpha * 0.9 * bright})`;
+        ctx.beginPath();
+        ctx.ellipse(0, coreY, w * core.r * 0.55, h * core.r * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // ② 영혼 본체 (등급색 틴팅 프레임) — 하단 중앙 앵커(바닥 y=0에서 위로)
         ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.drawImage(colored, srcX, 0, fw, fh, -w / 2, -h, w, h);
 
-        // ② 입체 보석(마름모) — 꼭짓점: 위(0,-s) 우(s,0) 아래(0,s) 좌(-s,0)
-        //    아랫면(어두움) → 윗면(기본) → 좌상 하이라이트면 순으로 덮어 그려 컷팅감
-        ctx.fillStyle = tier.dark;                      // 아랫면: 좌-아래-우
-        this._tri(ctx, -s, 0, 0, s, s, 0);
-        ctx.fillStyle = tier.main;                      // 윗면: 좌-위-우
-        this._tri(ctx, -s, 0, 0, -s, s, 0);
-        ctx.fillStyle = tier.light;                     // 좌상 하이라이트면: 좌-위-중앙
-        this._tri(ctx, -s, 0, 0, -s, 0, 0);
-
-        // ③ 윤곽선 (어두운 테두리로 밝은 배경에서도 또렷)
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, -s); ctx.lineTo(s, 0); ctx.lineTo(0, s); ctx.lineTo(-s, 0); ctx.closePath();
-        ctx.stroke();
-
-        // ④ 흰 글린트 (좌상단 반짝)
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.beginPath();
-        ctx.arc(-s * 0.28, -s * 0.34, s * 0.14, 0, Math.PI * 2);
-        ctx.fill();
+        // ③ 흰 핫코어 (원본 흰 프레임을 가산으로 겹쳐 중심이 하얗게 타오름)
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.33;
+        ctx.drawImage(img, srcX, 0, fw, fh, -w / 2, -h, w, h);
 
         ctx.restore();
+    }
+
+    /**
+     * 픽업 파티클에 쓸 등급 색상 (현재 값 기준)
+     * - 먹었을 때 반짝임을 보석 색과 통일하기 위함
+     * @returns {string} 등급 메인 색상 (예: '#29b6f6')
+     */
+    get pickupColor() {
+        return this._pickTier(this.value).main;
     }
 
     /**
@@ -165,14 +198,58 @@ export class Gem {
     }
 
     /**
-     * 삼각형을 채운다 (마름모 면 그리기용 내부 헬퍼)
+     * 영혼 불꽃 원본 이미지를 로드한다 (최초 1회, 모든 보석 공유)
+     * @returns {HTMLImageElement}
      */
-    _tri(ctx, x1, y1, x2, y2, x3, y3) {
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.lineTo(x3, y3);
-        ctx.closePath();
-        ctx.fill();
+    static _loadImg() {
+        if (!Gem._img) {
+            Gem._img = new Image();
+            Gem._img.src = EXP.SOUL_SHEETS[Gem._sheetIndex];
+        }
+        return Gem._img;
+    }
+
+    /**
+     * 활성 영혼 세트를 바꾼다 (디버그 비교용)
+     * - 이미지 재로드 + 색 캐시 무효화
+     * @param {number} i - 세트 인덱스
+     * @returns {number} 적용된 인덱스
+     */
+    static setSheet(i) {
+        const n = EXP.SOUL_SHEETS.length;
+        Gem._sheetIndex = ((i % n) + n) % n;
+        Gem._img = null;            // 다음 _loadImg에서 새 시트 로드
+        Gem._tintCache.clear();     // 색별 캐시 폐기
+        return Gem._sheetIndex;
+    }
+
+    /** 다음 세트로 순환 (디버그 J) @returns {number} 적용된 인덱스 */
+    static cycleSheet() {
+        return Gem.setSheet(Gem._sheetIndex + 1);
+    }
+
+    /**
+     * 등급색으로 틴팅한 "시트 전체" 캔버스를 돌려준다 (색별 1회만 만들고 캐시)
+     * - 흰 원본의 알파는 유지하고 색만 교체(source-in) → 부드러운 색 불꽃
+     * - 프레임은 그릴 때 소스 사각형(srcX)으로 잘라 쓴다
+     * @param {string} colorHex - 등급 메인 색 (예: '#b388ff')
+     * @returns {HTMLCanvasElement}
+     */
+    static _tintedSheet(colorHex) {
+        const cached = Gem._tintCache.get(colorHex);
+        if (cached) return cached;
+
+        const img = Gem._loadImg();
+        const cv = document.createElement('canvas');
+        cv.width = img.naturalWidth;
+        cv.height = img.naturalHeight;
+        const g = cv.getContext('2d');
+        g.drawImage(img, 0, 0);
+        g.globalCompositeOperation = 'source-in';  // 알파 유지, RGB만 등급색으로
+        g.fillStyle = colorHex;
+        g.fillRect(0, 0, cv.width, cv.height);
+
+        Gem._tintCache.set(colorHex, cv);
+        return cv;
     }
 }

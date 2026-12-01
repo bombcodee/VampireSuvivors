@@ -8,10 +8,11 @@
  * - K: 적 전체 처치
  * - 배포 시에는 비활성화할 것
  */
-import { SPAWNER, ENEMY, WEAPONS, PASSIVES, GAME, EVOLUTIONS } from '../data/config.js';
+import { SPAWNER, ENEMY, WEAPONS, PASSIVES, GAME, EVOLUTIONS, EXP } from '../data/config.js';
 import { UI } from '../data/config.js';
 import { ErrorGuard } from '../utils/ErrorGuard.js';
 import { Storage } from '../utils/Storage.js';
+import { Gem } from '../entities/Gem.js';
 
 export class DebugMode {
     constructor() {
@@ -135,6 +136,12 @@ export class DebugMode {
         if (input.isKeyPressed('KeyP')) {
             this._passiveSelectMode = !this._passiveSelectMode;
             this._weaponSelectMode = false;
+        }
+
+        // J: 영혼 보석 세트 순환 + 테스트 보석 스폰 (세트 비교용)
+        if (input.isKeyPressed('KeyJ')) {
+            Gem.cycleSheet();
+            this._spawnTestGems(game);
         }
 
         // 숫자키: 선택 패널에서 항목 선택
@@ -397,6 +404,7 @@ export class DebugMode {
             'N  : Spawn Dracula',
             'V  : Weapon → MAX',
             'P  : Grant Passive',
+            `J  : Soul Set ${Gem._sheetIndex + 1}/${EXP.SOUL_SHEETS.length}`,
         ];
 
         const x = canvasW - 155;
@@ -600,6 +608,18 @@ export class DebugMode {
     _spawnTestChest(game) {
         const chest = game.chests.get();
         chest.init(game.player.x + 60, game.player.y);
+    }
+
+    /**
+     * 테스트용 경험치 보석 5등급을 플레이어 위쪽에 한 줄로 스폰한다 (세트 비교용)
+     */
+    _spawnTestGems(game) {
+        const vals = [1, 3, 5, 50, 200];
+        const p = game.player;
+        vals.forEach((v, i) => {
+            const g = game.gems.get();
+            if (g) g.init(p.x + (i - 2) * 46, p.y - 90, v);
+        });
     }
 
     /**
