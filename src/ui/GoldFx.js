@@ -43,10 +43,10 @@ export class GoldFx {
      */
     spawn(sx, sy, tx, ty) {
         if (this.coins.length >= MAX_COINS) return;  // 넘치면 생략(골드는 이미 적립)
-        // 제어점: 골드 '바로 아래'를 지나 수직으로 빨려올라가게 →
-        // 접근 트레일이 골드 아래(중앙)로 모여 '좌측으로 빨려드는' 착시 제거
-        const cx = tx + (Math.random() - 0.5) * 26;
-        const cy = ty + 55 + Math.random() * 28;
+        // 제어점 ≈ 직선 중간(+약간의 자연스러운 흔들림).
+        // 코인이 '있던 방향에서 그대로' 골드 중앙 한 점으로 직진 수렴한다.
+        const cx = (sx + tx) / 2 + (Math.random() - 0.5) * 24;
+        const cy = (sy + ty) / 2 + (Math.random() - 0.5) * 24;
         this.coins.push({
             sx, sy, tx, ty, cx, cy,
             t: 0,
@@ -72,8 +72,10 @@ export class GoldFx {
         if (this.coins.length === 0) return;
         const img = GoldFx._loadImg();
         const ready = img.complete && img.naturalWidth > 0;
+        const fw = ready ? img.naturalWidth / COIN_FRAMES : 0;
+        const fh = ready ? img.naturalHeight : 0;
         const now = performance.now();
-        ctx.save();
+
         for (const c of this.coins) {
             const e = easeInQuad(clamp01(c.t));
             const u = 1 - e;
@@ -81,13 +83,16 @@ export class GoldFx {
             const x = u * u * c.sx + 2 * u * e * c.cx + e * e * c.tx;
             const y = u * u * c.sy + 2 * u * e * c.cy + e * e * c.ty;
             const r = 7 * (1 - 0.3 * e);   // 도착 가까울수록 약간 작게
-
             // 현재 회전 프레임 (개체별 위상으로 제각각)
             const frame = ready
                 ? (Math.floor(now / SPIN_MS + c.phase * COIN_FRAMES) % COIN_FRAMES + COIN_FRAMES) % COIN_FRAMES
                 : 0;
 
+            // ※ save/restore로 감싼다 — setTransform으로 리셋하면 게임의 DPR 변환이 날아가
+            //    두 번째 코인부터 좌상단으로 쏠리므로 반드시 이 방식 유지
+            ctx.save();
             ctx.translate(x, y);
+
             // 글로우 — 회전 프레임 폭에 맞춰 같이 납작해짐(코인과 함께 회전하는 느낌)
             if (COIN_GLOW) {
                 const wf = 0.3 + 0.7 * FRAME_W[frame];
@@ -96,25 +101,20 @@ export class GoldFx {
                 ctx.beginPath();
                 ctx.ellipse(0, 0, r * 1.7 * wf, r * 1.7, 0, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.globalCompositeOperation = 'source-over';
             }
 
             if (ready) {
-                // 금화 회전 시트
-                const fw = img.naturalWidth / COIN_FRAMES;
-                const fh = img.naturalHeight;
                 const sz = r * 2.4;
                 const w = sz * (fw / fh);
+                ctx.globalCompositeOperation = 'source-over';
                 ctx.drawImage(img, frame * fw, 0, fw, fh, -w / 2, -sz / 2, w, sz);
             } else {
-                // 폴백: 금색 원
                 ctx.fillStyle = '#ffcf3f';
                 ctx.beginPath();
                 ctx.arc(0, 0, r, 0, Math.PI * 2);
                 ctx.fill();
             }
-            ctx.setTransform(1, 0, 0, 1, 0, 0);  // translate 리셋
+            ctx.restore();
         }
-        ctx.restore();
     }
 }

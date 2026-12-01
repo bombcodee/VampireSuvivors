@@ -184,7 +184,6 @@ export class ChestOpeningUI {
         ctx.globalCompositeOperation = 'lighter';
         const a = openP;                                  // 전체 세기
         const shaftH = chestW * (1.0 + 1.5 * openP);      // 빛기둥 높이(위로 쭉)
-        const topY = mouthY - shaftH;
 
         // 1~3) 소프트 라이트 그룹 (블러로 볼류메트릭 — 납작한 삼각형 티 제거)
         ctx.save();
