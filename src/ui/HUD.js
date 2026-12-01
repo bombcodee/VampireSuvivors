@@ -191,11 +191,11 @@ export class HUD {
         const y = UI.EXP_BAR_HEIGHT + 42;
         const text = `Gold: ${goldEarned}`;
 
-        // 텍스트 폭 측정 → 중앙 좌표 저장(코인 도착점)
+        // 폭 측정 → 숫자(금액) 중앙을 코인 도착점으로 (전체 문자열 중앙은 콜론 근처라 왼쪽으로 치우쳐 보임)
         ctx.font = `14px ${UI.FONT_FAMILY}`;
         ctx.textAlign = 'right';
-        const tw = ctx.measureText(text).width;
-        this._goldCenter = { x: rightX - tw / 2, y: y - 5 };
+        const numW = ctx.measureText(String(goldEarned)).width;  // 우측정렬이라 숫자는 rightX에 붙음
+        this._goldCenter = { x: rightX - numW / 2, y: y - 5 };
 
         // 코인 도착 시 톡 튐(220ms 동안 커졌다 밝아짐)
         const pop = this._goldPopAt < 0

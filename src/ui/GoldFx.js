@@ -11,6 +11,8 @@ const DUR = 0.55;          // 비행 시간(초, 개체별 약간 변동)
 const COIN_SRC = 'assets/effects/coin_sheet.png';  // 왕관 금화 회전 시트(1×6)
 const COIN_FRAMES = 6;     // 회전 프레임 수
 const SPIN_MS = 70;        // 프레임당 ms (6프레임 ≈ 0.42초에 한 바퀴)
+const FRAME_W = [1, 0.8, 0.45, 0.12, 0.45, 0.8];  // 프레임별 코인 가로폭 비율(앞→엣지→앞)
+const COIN_GLOW = true;    // 코인 뒤 글로우 on/off (false=비교용 글로우 제거)
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const easeInQuad = (t) => t * t;   // 도착할수록 가속(빨려드는 느낌)
@@ -41,9 +43,10 @@ export class GoldFx {
      */
     spawn(sx, sy, tx, ty) {
         if (this.coins.length >= MAX_COINS) return;  // 넘치면 생략(골드는 이미 적립)
-        // 제어점: 목표 쪽으로 크게 치우치고 호를 낮춰 거의 직진(좌측 스윙 방지)
-        const cx = sx * 0.25 + tx * 0.75 + (Math.random() - 0.5) * 24;
-        const cy = Math.min(sy, ty) - 18 - Math.random() * 22;
+        // 제어점: 골드 '바로 아래'를 지나 수직으로 빨려올라가게 →
+        // 접근 트레일이 골드 아래(중앙)로 모여 '좌측으로 빨려드는' 착시 제거
+        const cx = tx + (Math.random() - 0.5) * 26;
+        const cy = ty + 55 + Math.random() * 28;
         this.coins.push({
             sx, sy, tx, ty, cx, cy,
             t: 0,
@@ -79,20 +82,27 @@ export class GoldFx {
             const y = u * u * c.sy + 2 * u * e * c.cy + e * e * c.ty;
             const r = 7 * (1 - 0.3 * e);   // 도착 가까울수록 약간 작게
 
+            // 현재 회전 프레임 (개체별 위상으로 제각각)
+            const frame = ready
+                ? (Math.floor(now / SPIN_MS + c.phase * COIN_FRAMES) % COIN_FRAMES + COIN_FRAMES) % COIN_FRAMES
+                : 0;
+
             ctx.translate(x, y);
-            // 글로우
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.fillStyle = 'rgba(255, 205, 90, 0.45)';
-            ctx.beginPath();
-            ctx.arc(0, 0, r * 1.7, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.globalCompositeOperation = 'source-over';
+            // 글로우 — 회전 프레임 폭에 맞춰 같이 납작해짐(코인과 함께 회전하는 느낌)
+            if (COIN_GLOW) {
+                const wf = 0.3 + 0.7 * FRAME_W[frame];
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = 'rgba(255, 205, 90, 0.45)';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, r * 1.7 * wf, r * 1.7, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalCompositeOperation = 'source-over';
+            }
 
             if (ready) {
-                // 금화 회전 시트 — 프레임 재생(개체별 위상으로 제각각)
+                // 금화 회전 시트
                 const fw = img.naturalWidth / COIN_FRAMES;
                 const fh = img.naturalHeight;
-                const frame = Math.floor(now / SPIN_MS + c.phase * COIN_FRAMES) % COIN_FRAMES;
                 const sz = r * 2.4;
                 const w = sz * (fw / fh);
                 ctx.drawImage(img, frame * fw, 0, fw, fh, -w / 2, -sz / 2, w, sz);
