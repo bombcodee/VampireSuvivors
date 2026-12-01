@@ -28,7 +28,7 @@ export class PauseUI {
 
         ctx.font = `14px ${UI.FONT_FAMILY}`;
         ctx.fillStyle = '#78909c';
-        ctx.fillText('Press ESC to resume', canvasW / 2, 75);
+        ctx.fillText('ESC: 계속하기        Shift + X: 처음 화면으로', canvasW / 2, 75);
 
         // 왼쪽: 무기 스탯 + 패시브 + 영구 업그레이드
         this._renderWeaponStats(ctx, player, canvasW, upgradeSystem);

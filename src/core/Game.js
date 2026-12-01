@@ -356,9 +356,15 @@ export class Game {
      * @param {number} dt - 델타타임 (초)
      */
     _update(dt) {
-        // 전역: M키로 음소거 토글 (마우스 없이). 디버그 모드 땐 M=자석이라 충돌 방지로 제외
-        if (!this.debug.enabled && this.input.isKeyPressed('KeyM')) {
+        const shift = this.input.isKeyDown('ShiftLeft') || this.input.isKeyDown('ShiftRight');
+
+        // 전역: Shift+M 음소거 (메인 메뉴 포함 어디서나, 디버그 모드에서도)
+        if (shift && this.input.isKeyPressed('KeyM')) {
             this.sound.toggleMute();
+        }
+        // 전역: Shift+X 처음 화면(메인 메뉴)으로
+        if (shift && this.input.isKeyPressed('KeyX') && this.state !== STATE.MENU) {
+            this._quitToMenu();
         }
 
         switch (this.state) {
@@ -653,6 +659,17 @@ export class Game {
         if (this.input.isKeyPressed('Escape')) {
             this.state = STATE.PLAY;
         }
+        // 처음 화면으로 (Shift+X는 전역에서도 처리되지만, 일시정지 안내 버튼과 연동)
+    }
+
+    /**
+     * 현재 런을 종료하고 처음 화면(메인 메뉴)으로 돌아간다 (Shift+X / 일시정지 메뉴)
+     */
+    _quitToMenu() {
+        this.sound.play('ui_click');
+        this._saveGold();
+        this.sound.playBGM('menu');
+        this.state = STATE.MENU;
     }
 
     _updateGameOver(dt) {

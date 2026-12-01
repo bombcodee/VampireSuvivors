@@ -88,8 +88,8 @@ export class DebugMode {
             this._killAllEnemies(game);
         }
 
-        // M: 파워자석 모드 토글
-        if (input.isKeyPressed('KeyM')) {
+        // M: 파워자석 모드 토글 (Shift+M은 음소거라 제외)
+        if (input.isKeyPressed('KeyM') && !input.isKeyDown('ShiftLeft') && !input.isKeyDown('ShiftRight')) {
             this.magnetMode = !this.magnetMode;
         }
 
@@ -110,8 +110,8 @@ export class DebugMode {
             Storage.save('gold', game.totalGold);
         }
 
-        // X: 즉사 (GameOver 테스트)
-        if (input.isKeyPressed('KeyX')) {
+        // X: 즉사 (GameOver 테스트) — Shift+X는 '처음 화면으로'라 제외
+        if (input.isKeyPressed('KeyX') && !input.isKeyDown('ShiftLeft') && !input.isKeyDown('ShiftRight')) {
             game.player.hp = 0;
             game.onPlayerDeath();
         }
