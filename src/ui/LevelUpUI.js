@@ -9,7 +9,7 @@ import { UI } from '../data/config.js';
 export class LevelUpUI {
     constructor() {
         this.choices = [];          // 현재 표시중인 선택지
-        this.hoveredIndex = -1;     // 마우스가 올라간 선택지 인덱스
+        this.selected = 0;          // 활성(강조) 인덱스 — 마우스 호버/키보드 공용 커서
         this._choiceRects = [];     // 선택지 버튼 영역 (클릭 판정용)
     }
 
@@ -19,41 +19,62 @@ export class LevelUpUI {
      */
     setChoices(choices) {
         this.choices = choices;
-        this.hoveredIndex = -1;
+        this.selected = 0;          // 기본 0번에 커서 (키보드로 바로 조작 가능)
         this._choiceRects = [];
     }
 
     /**
-     * 마우스 입력을 처리하여 선택을 감지한다
+     * 입력(마우스+키보드)을 처리하여 선택을 감지한다
+     * - 마우스: 호버로 커서 이동, 클릭으로 확정
+     * - 키보드: ↑↓ / W·S 이동, Enter·Space 확정, 숫자키(1~9) 직접 선택
      * @param {Input} input - 입력 시스템
      * @param {number} canvasWidth - 캔버스 너비
      * @param {number} canvasHeight - 캔버스 높이
      * @returns {number} 선택된 인덱스 (-1이면 선택 안 함)
      */
     update(input, canvasWidth, canvasHeight) {
-        // 선택지 영역 계산 (렌더와 동일한 좌표)
         this._calculateRects(canvasWidth, canvasHeight);
+        const n = this.choices.length;
+        if (n === 0) return -1;
+        this.selected = Math.max(0, Math.min(this.selected, n - 1));
 
-        // 마우스 호버 체크
-        this.hoveredIndex = -1;
+        // 마우스 호버 → 커서 이동
+        const hover = this._hitIndex(input.mouseX, input.mouseY);
+        if (hover >= 0) this.selected = hover;
+
+        // 키보드 이동
+        if (input.isKeyPressed('ArrowUp') || input.isKeyPressed('KeyW')) {
+            this.selected = (this.selected - 1 + n) % n;
+        }
+        if (input.isKeyPressed('ArrowDown') || input.isKeyPressed('KeyS')) {
+            this.selected = (this.selected + 1) % n;
+        }
+
+        // 숫자키 직접 선택 (1~9)
+        for (let i = 0; i < Math.min(n, 9); i++) {
+            if (input.isKeyPressed('Digit' + (i + 1))) return i;
+        }
+
+        // 확정 (키보드)
+        if (input.isKeyPressed('Enter') || input.isKeyPressed('Space')) {
+            return this.selected;
+        }
+        // 확정 (마우스 클릭)
+        if (input.mouseClicked && hover >= 0) {
+            return hover;
+        }
+
+        return -1;
+    }
+
+    /** 좌표가 어느 카드 위인지 (없으면 -1) */
+    _hitIndex(mx, my) {
         for (let i = 0; i < this._choiceRects.length; i++) {
-            const rect = this._choiceRects[i];
-            if (
-                input.mouseX >= rect.x &&
-                input.mouseX <= rect.x + rect.width &&
-                input.mouseY >= rect.y &&
-                input.mouseY <= rect.y + rect.height
-            ) {
-                this.hoveredIndex = i;
-                break;
+            const r = this._choiceRects[i];
+            if (mx >= r.x && mx <= r.x + r.width && my >= r.y && my <= r.y + r.height) {
+                return i;
             }
         }
-
-        // 마우스 클릭 체크
-        if (input.mouseClicked && this.hoveredIndex >= 0) {
-            return this.hoveredIndex;
-        }
-
         return -1;
     }
 
@@ -78,6 +99,11 @@ export class LevelUpUI {
         ctx.font = `16px ${UI.FONT_FAMILY}`;
         ctx.fillText('Choose an upgrade:', canvasWidth / 2, canvasHeight / 2 - 105);
 
+        // 조작 안내 (마우스/키보드)
+        ctx.fillStyle = '#90a4ae';
+        ctx.font = `12px ${UI.FONT_FAMILY}`;
+        ctx.fillText('↑↓ / W S  이동    Enter · Space  선택    1~9 바로선택', canvasWidth / 2, canvasHeight / 2 - 82);
+
         // 선택지 영역 계산
         this._calculateRects(canvasWidth, canvasHeight);
 
@@ -85,9 +111,9 @@ export class LevelUpUI {
         for (let i = 0; i < this.choices.length; i++) {
             const choice = this.choices[i];
             const rect = this._choiceRects[i];
-            const isHovered = (i === this.hoveredIndex);
+            const isActive = (i === this.selected);
 
-            this._drawChoiceCard(ctx, choice, rect, isHovered);
+            this._drawChoiceCard(ctx, choice, rect, isActive);
         }
     }
 

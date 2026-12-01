@@ -11,7 +11,7 @@ export class EvolutionUI {
     constructor() {
         this.evolutions = [];       // 진화 가능 목록
         this.isFallback = false;    // 폴백 보상 모드인지
-        this.hoveredIndex = -1;
+        this.selected = 0;          // 활성(강조) 인덱스 — 마우스/키보드 공용 커서
         this._choiceRects = [];
     }
 
@@ -22,35 +22,58 @@ export class EvolutionUI {
     setEvolutions(evolutions) {
         this.evolutions = evolutions;
         this.isFallback = evolutions.length === 0;
-        this.hoveredIndex = -1;
+        this.selected = 0;
         this._choiceRects = [];
     }
 
     /**
-     * 마우스 입력을 처리한다
+     * 입력(마우스+키보드)을 처리한다
+     * - 마우스: 호버로 커서 이동, 클릭으로 확정
+     * - 키보드: ↑↓ / W·S 이동, Enter·Space 확정, 숫자키(1~9) 직접 선택
      * @returns {number} 선택된 인덱스 (-1이면 미선택, 폴백이면 0)
      */
     update(input, canvasWidth, canvasHeight) {
         this._calculateRects(canvasWidth, canvasHeight);
+        const n = this._choiceRects.length;
+        if (n === 0) return -1;
+        this.selected = Math.max(0, Math.min(this.selected, n - 1));
 
-        this.hoveredIndex = -1;
+        // 마우스 호버 → 커서 이동
+        const hover = this._hitIndex(input.mouseX, input.mouseY);
+        if (hover >= 0) this.selected = hover;
+
+        // 키보드 이동
+        if (input.isKeyPressed('ArrowUp') || input.isKeyPressed('KeyW')) {
+            this.selected = (this.selected - 1 + n) % n;
+        }
+        if (input.isKeyPressed('ArrowDown') || input.isKeyPressed('KeyS')) {
+            this.selected = (this.selected + 1) % n;
+        }
+
+        // 숫자키 직접 선택 (1~9)
+        for (let i = 0; i < Math.min(n, 9); i++) {
+            if (input.isKeyPressed('Digit' + (i + 1))) return i;
+        }
+
+        // 확정 (키보드 / 마우스 클릭)
+        if (input.isKeyPressed('Enter') || input.isKeyPressed('Space')) {
+            return this.selected;
+        }
+        if (input.mouseClicked && hover >= 0) {
+            return hover;
+        }
+
+        return -1;
+    }
+
+    /** 좌표가 어느 카드 위인지 (없으면 -1) */
+    _hitIndex(mx, my) {
         for (let i = 0; i < this._choiceRects.length; i++) {
-            const rect = this._choiceRects[i];
-            if (
-                input.mouseX >= rect.x &&
-                input.mouseX <= rect.x + rect.width &&
-                input.mouseY >= rect.y &&
-                input.mouseY <= rect.y + rect.height
-            ) {
-                this.hoveredIndex = i;
-                break;
+            const r = this._choiceRects[i];
+            if (mx >= r.x && mx <= r.x + r.width && my >= r.y && my <= r.y + r.height) {
+                return i;
             }
         }
-
-        if (input.mouseClicked && this.hoveredIndex >= 0) {
-            return this.hoveredIndex;
-        }
-
         return -1;
     }
 
@@ -66,11 +89,17 @@ export class EvolutionUI {
 
         if (this.isFallback) {
             ctx.fillText('TREASURE CHEST!', canvasWidth / 2, canvasHeight / 2 - 100);
+            ctx.fillStyle = '#90a4ae';
+            ctx.font = `12px ${UI.FONT_FAMILY}`;
+            ctx.fillText('Enter · Space · 클릭  으로 받기', canvasWidth / 2, canvasHeight / 2 - 72);
         } else {
             ctx.fillText('WEAPON EVOLUTION!', canvasWidth / 2, canvasHeight / 2 - 140);
             ctx.fillStyle = '#fff9c4';
             ctx.font = `16px ${UI.FONT_FAMILY}`;
             ctx.fillText('Choose a weapon to evolve:', canvasWidth / 2, canvasHeight / 2 - 105);
+            ctx.fillStyle = '#90a4ae';
+            ctx.font = `12px ${UI.FONT_FAMILY}`;
+            ctx.fillText('↑↓ / W S  이동    Enter · Space  선택    1~9 바로선택', canvasWidth / 2, canvasHeight / 2 - 82);
         }
 
         this._calculateRects(canvasWidth, canvasHeight);
@@ -80,8 +109,8 @@ export class EvolutionUI {
         for (let i = 0; i < items.length; i++) {
             const item = items[i];
             const rect = this._choiceRects[i];
-            const isHovered = (i === this.hoveredIndex);
-            this._drawCard(ctx, item, rect, isHovered);
+            const isActive = (i === this.selected);
+            this._drawCard(ctx, item, rect, isActive);
         }
     }
 

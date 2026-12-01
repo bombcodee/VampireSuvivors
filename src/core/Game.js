@@ -356,6 +356,11 @@ export class Game {
      * @param {number} dt - 델타타임 (초)
      */
     _update(dt) {
+        // 전역: M키로 음소거 토글 (마우스 없이). 디버그 모드 땐 M=자석이라 충돌 방지로 제외
+        if (!this.debug.enabled && this.input.isKeyPressed('KeyM')) {
+            this.sound.toggleMute();
+        }
+
         switch (this.state) {
             case STATE.MENU:
                 this._updateMenu(dt);
