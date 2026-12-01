@@ -108,18 +108,71 @@ export class Gem {
             }
         }
 
-        // 보석을 다이아몬드(마름모) 모양으로 그린다
-        ctx.fillStyle = EXP.GEM_COLOR;
+        // 경험치 값에 맞는 등급 선택 (값 ≤ max 인 첫 등급)
+        const tier = this._pickTier(this.value);
+        const s = tier.size;
+
         ctx.translate(screen.x, displayY);
-        ctx.rotate(Math.PI / 4); // 45도 회전 → 사각형이 마름모가 됨
 
-        const size = this.radius * 0.8;
-        ctx.fillRect(-size / 2, -size / 2, size, size);
+        // ① 외곽 발광 (가산 혼합) — 고등급은 맥동. 그라디언트 없이 반투명 원 2겹으로 저비용
+        const pulse = tier.pulse ? (0.72 + 0.28 * Math.sin(performance.now() / 1000 * 5)) : 1;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = `rgba(${tier.glow}, ${0.22 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 1.0, 0, Math.PI * 2);   // 중심부 밝기 보강
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
 
-        // 반짝임 효과 (밝은 부분)
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-        ctx.fillRect(-size / 2, -size / 2, size / 2, size / 2);
+        // ② 입체 보석(마름모) — 꼭짓점: 위(0,-s) 우(s,0) 아래(0,s) 좌(-s,0)
+        //    아랫면(어두움) → 윗면(기본) → 좌상 하이라이트면 순으로 덮어 그려 컷팅감
+        ctx.fillStyle = tier.dark;                      // 아랫면: 좌-아래-우
+        this._tri(ctx, -s, 0, 0, s, s, 0);
+        ctx.fillStyle = tier.main;                      // 윗면: 좌-위-우
+        this._tri(ctx, -s, 0, 0, -s, s, 0);
+        ctx.fillStyle = tier.light;                     // 좌상 하이라이트면: 좌-위-중앙
+        this._tri(ctx, -s, 0, 0, -s, 0, 0);
+
+        // ③ 윤곽선 (어두운 테두리로 밝은 배경에서도 또렷)
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, -s); ctx.lineTo(s, 0); ctx.lineTo(0, s); ctx.lineTo(-s, 0); ctx.closePath();
+        ctx.stroke();
+
+        // ④ 흰 글린트 (좌상단 반짝)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.beginPath();
+        ctx.arc(-s * 0.28, -s * 0.34, s * 0.14, 0, Math.PI * 2);
+        ctx.fill();
 
         ctx.restore();
+    }
+
+    /**
+     * 경험치 값에 맞는 등급을 고른다 (값 ≤ max 인 첫 등급)
+     * @param {number} value
+     * @returns {Object} 등급 정의
+     */
+    _pickTier(value) {
+        const tiers = EXP.GEM_TIERS;
+        for (let i = 0; i < tiers.length; i++) {
+            if (value <= tiers[i].max) return tiers[i];
+        }
+        return tiers[tiers.length - 1];
+    }
+
+    /**
+     * 삼각형을 채운다 (마름모 면 그리기용 내부 헬퍼)
+     */
+    _tri(ctx, x1, y1, x2, y2, x3, y3) {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.lineTo(x3, y3);
+        ctx.closePath();
+        ctx.fill();
     }
 }

@@ -414,12 +414,22 @@ export const PASSIVES = {
 export const EXP = {
     BASE_TO_LEVEL: 5,           // 레벨 2가 되는데 필요한 경험치
     GROWTH_RATE: 1.3,           // 레벨당 필요 경험치 증가율 (1.3배씩)
-    GEM_RADIUS: 8,              // 보석 크기
-    GEM_COLOR: '#69f0ae',       // 보석 색상 (초록)
+    GEM_RADIUS: 8,              // 보석 크기(폴백)
+    GEM_COLOR: '#69f0ae',       // 보석 색상(폴백, 초록)
     GEM_MAGNET_SPEED: 400,      // 자석에 끌릴 때 이동 속도
     GEM_LIFETIME: 30,           // 보석 수명 (초) — 이 시간 후 자동 소멸
     GEM_BLINK_TIME: 5,          // 소멸 전 깜빡임 시작 시간 (초)
     LEVELUP_CHOICES: 3,         // 레벨업 시 선택지 개수
+
+    // 경험치 값별 보석 등급 (값 ≤ max 인 첫 등급 적용)
+    // size=반경, main=윗면, light=하이라이트면, dark=아랫면, glow="r,g,b"(발광), pulse=맥동
+    GEM_TIERS: [
+        { max: 2,        size: 6.5, main: '#29b6f6', light: '#81d4fa', dark: '#0277bd', glow: '79,195,247',  pulse: false }, // 파랑 (박쥐1)
+        { max: 4,        size: 8,   main: '#69f0ae', light: '#b9f6ca', dark: '#2e9e6b', glow: '105,240,174', pulse: false }, // 초록 (좀비3)
+        { max: 9,        size: 9.5, main: '#b388ff', light: '#e1b4ff', dark: '#7c4dff', glow: '179,136,255', pulse: false }, // 보라 (해골5)
+        { max: 99,       size: 12,  main: '#ffd54f', light: '#fff59d', dark: '#ff8f00', glow: '255,193,7',   pulse: true  }, // 금 (보스50)
+        { max: Infinity, size: 15,  main: '#ff8a65', light: '#ffccbc', dark: '#e64a19', glow: '255,61,0',    pulse: true  }, // 주황금 (드라큘라200)
+    ],
 };
 
 // ===== UI 설정 =====
