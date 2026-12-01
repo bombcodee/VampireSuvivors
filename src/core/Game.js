@@ -21,6 +21,7 @@ import { EvolutionSystem } from '../systems/EvolutionSystem.js';
 import { HUD } from '../ui/HUD.js';
 import { LevelUpUI } from '../ui/LevelUpUI.js';
 import { EvolutionUI } from '../ui/EvolutionUI.js';
+import { ChestOpeningUI } from '../ui/ChestOpeningUI.js';
 import { MenuUI } from '../ui/MenuUI.js';
 import { GameOverUI } from '../ui/GameOverUI.js';
 import { VictoryUI } from '../ui/VictoryUI.js';
@@ -47,6 +48,7 @@ const STATE = {
     SHOP: 'SHOP',
     PLAY: 'PLAY',
     LEVELUP: 'LEVELUP',
+    CHEST_OPENING: 'CHEST_OPENING',
     EVOLUTION: 'EVOLUTION',
     PAUSE: 'PAUSE',
     GAMEOVER: 'GAMEOVER',
@@ -106,6 +108,10 @@ export class Game {
         this.hud = new HUD();
         this.levelUpUI = new LevelUpUI();
         this.evolutionUI = new EvolutionUI();
+        this.chestOpeningUI = new ChestOpeningUI();
+        this._pendingEvolutions = [];   // 상자 연출 중 보관할 진화 목록
+        this.chestOpeningUI = new ChestOpeningUI();
+        this._pendingEvolutions = [];   // 상자 연출 중 보관할 진화 목록
         this.menuUI = new MenuUI();
         this.charSelectUI = new CharSelectUI();
         this.gameOverUI = new GameOverUI();
@@ -324,6 +330,9 @@ export class Game {
             case STATE.LEVELUP:
                 this._updateLevelUp(dt);
                 break;
+            case STATE.CHEST_OPENING:
+                this._updateChestOpening(dt);
+                break;
             case STATE.EVOLUTION:
                 this._updateEvolution();
                 break;
@@ -375,6 +384,13 @@ export class Game {
                 this.hud.render(this.ctx, this);
                 this.screenFx.render(this.ctx, this.width, this.height);
                 this.levelUpUI.render(this.ctx, this.width, this.height);
+                break;
+
+            case STATE.CHEST_OPENING:
+                this._renderGame();
+                this.hud.render(this.ctx, this);
+                this.screenFx.render(this.ctx, this.width, this.height);
+                this.chestOpeningUI.render(this.ctx, this.width, this.height);
                 break;
 
             case STATE.EVOLUTION:
@@ -927,13 +943,27 @@ export class Game {
 
     /**
      * 상자 수집 시 호출된다 (CollisionSystem에서 호출)
-     * - 진화 가능 무기 체크 → EVOLUTION 상태 전환
+     * - 보상 목록을 보관해두고 → 상자 오픈 연출(CHEST_OPENING) 시작
+     * - 연출이 끝나면 _updateChestOpening에서 EVOLUTION(보상 선택)으로 전환
      */
     onChestPickup() {
-        this.sound.play('chest');
-        const eligible = this.evolutionSystem.getEligibleEvolutions(this.player);
-        this.evolutionUI.setEvolutions(eligible);
-        this.state = STATE.EVOLUTION;
+        this._pendingEvolutions = this.evolutionSystem.getEligibleEvolutions(this.player);
+        // 뚜껑 열리는 순간에 상자 사운드 재생(콜백)
+        this.chestOpeningUI.start(() => this.sound.play('chest'));
+        this.state = STATE.CHEST_OPENING;
+    }
+
+    /**
+     * 상자 오픈 연출 업데이트 — 끝나면 보상 선택(EVOLUTION)으로 넘긴다
+     * @param {number} dt - 델타타임(초)
+     */
+    _updateChestOpening(dt) {
+        this.chestOpeningUI.update(dt, this.input);
+        if (this.chestOpeningUI.isDone()) {
+            this.chestOpeningUI.active = false;
+            this.evolutionUI.setEvolutions(this._pendingEvolutions);
+            this.state = STATE.EVOLUTION;
+        }
     }
 
     /**

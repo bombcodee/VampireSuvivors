@@ -502,6 +502,8 @@ export const CAMERA = {
 export const CHEST = {
     RADIUS: 18,                 // 상자 크기
     COLOR: '#ffd700',           // 금색
+    OPEN_SHEET: 'assets/effects/chest_sheet.png',  // 오픈 연출 3프레임(닫힘/반열림/활짝)
+    OPEN_FRAMES: 3,
     PICKUP_RADIUS: 30,          // 자동 수집 범위
     BOB_SPEED: 2,               // 위아래 흔들림 속도
     GLOW_COLOR: 'rgba(255, 215, 0, 0.3)',
