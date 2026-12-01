@@ -8,6 +8,24 @@ import { UI, SPAWNER, LIFESTEAL_VFX } from '../data/config.js';
 export class HUD {
     constructor() {
         this._padding = 12;  // 화면 가장자리 여백
+        this._goldPopAt = -1;  // 골드 톡 튐 시작 시각(performance.now), -1=없음
+    }
+
+    /** 골드 획득(코인 도착) 시 호출 — HUD 골드 숫자가 톡 튀게 */
+    popGold() {
+        this._goldPopAt = performance.now();
+    }
+
+    /**
+     * 코인이 날아올 목표 좌표(골드 표시 위치, 화면좌표)
+     * @param {number} canvasWidth
+     * @returns {{x:number, y:number}}
+     */
+    getGoldAnchor(canvasWidth) {
+        return {
+            x: canvasWidth - this._padding - 26,
+            y: UI.EXP_BAR_HEIGHT + 42 - 5,
+        };
     }
 
     /**
@@ -172,10 +190,20 @@ export class HUD {
         const x = canvasWidth - this._padding;
         const y = UI.EXP_BAR_HEIGHT + 42;
 
-        ctx.fillStyle = '#ffd54f';
+        // 코인 도착 시 톡 튐(220ms 동안 커졌다 밝아짐)
+        const pop = this._goldPopAt < 0
+            ? 0
+            : Math.max(0, 1 - (performance.now() - this._goldPopAt) / 220);
+        const scale = 1 + 0.35 * pop;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = pop > 0 ? '#fff3b0' : '#ffd54f';
         ctx.font = `14px ${UI.FONT_FAMILY}`;
         ctx.textAlign = 'right';
-        ctx.fillText(`Gold: ${goldEarned}`, x, y);
+        ctx.fillText(`Gold: ${goldEarned}`, 0, 0);
+        ctx.restore();
     }
 
     /**

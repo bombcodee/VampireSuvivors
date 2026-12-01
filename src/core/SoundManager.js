@@ -94,6 +94,7 @@ export class SoundManager {
             case 'levelup':  this._playLevelUp(now); break;
             case 'evolve':   this._playEvolve(now); break;
             case 'pickup':   this._playPickup(now); break;
+            case 'coin':     this._playCoin(now); break;
             case 'chest':    this._playChest(now); break;
             case 'bosswarn': this._playBossWarn(now); break;
             case 'draculawarn': this._playDraculaWarn(now); break;
@@ -393,6 +394,22 @@ export class SoundManager {
         osc.connect(gain).connect(this._sfxGain);
         osc.start(now);
         osc.stop(now + 0.05);
+    }
+
+    /**
+     * 골드 코인 획득: 짧고 밝은 금속 '틱' (HUD로 빨려들어 도착 시)
+     */
+    _playCoin(now) {
+        const osc = this._ctx.createOscillator();
+        const gain = this._ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1500, now);
+        osc.frequency.exponentialRampToValueAtTime(2200, now + 0.04);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain).connect(this._sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.08);
     }
 
     /**

@@ -22,6 +22,7 @@ import { HUD } from '../ui/HUD.js';
 import { LevelUpUI } from '../ui/LevelUpUI.js';
 import { EvolutionUI } from '../ui/EvolutionUI.js';
 import { ChestOpeningUI } from '../ui/ChestOpeningUI.js';
+import { GoldFx } from '../ui/GoldFx.js';
 import { MenuUI } from '../ui/MenuUI.js';
 import { GameOverUI } from '../ui/GameOverUI.js';
 import { VictoryUI } from '../ui/VictoryUI.js';
@@ -110,8 +111,13 @@ export class Game {
         this.evolutionUI = new EvolutionUI();
         this.chestOpeningUI = new ChestOpeningUI();
         this._pendingEvolutions = [];   // 상자 연출 중 보관할 진화 목록
-        this.chestOpeningUI = new ChestOpeningUI();
-        this._pendingEvolutions = [];   // 상자 연출 중 보관할 진화 목록
+
+        // 골드 획득 연출 (코인 → HUD 빨려들기)
+        this.goldFx = new GoldFx();
+        this.goldFx.onArrive = () => {
+            this.hud.popGold();
+            this.sound.play('coin');
+        };
         this.menuUI = new MenuUI();
         this.charSelectUI = new CharSelectUI();
         this.gameOverUI = new GameOverUI();
@@ -372,6 +378,7 @@ export class Game {
             case STATE.PAUSE:
                 this._renderGame();
                 this.hud.render(this.ctx, this);
+                this.goldFx.render(this.ctx);   // 골드 코인(HUD로 빨려듦)
                 this.screenFx.render(this.ctx, this.width, this.height);
                 this.debug.render(this.ctx, this);
                 if (this.state === STATE.PAUSE) {
@@ -486,6 +493,7 @@ export class Game {
 
         // Hit Freeze: 프리즈 중이면 타이머만 감소하고 업데이트 스킵
         this.screenFx.update(dt);
+        this.goldFx.update(dt);   // 골드 코인 비행(프리즈 중에도 진행)
         if (this.screenFx.isFrozen) return;
 
         // 게임 시간 증가
@@ -939,6 +947,18 @@ export class Game {
 
         // 레벨업 상태로 전환 (게임 일시정지)
         this.state = STATE.LEVELUP;
+    }
+
+    /**
+     * 적 처치 위치에서 HUD 골드로 코인을 날린다 (Enemy.onDeath에서 호출)
+     * - 골드 자체는 즉시 적립됨(손실 없음), 코인은 '쌓이는 맛' 시각 연출
+     * @param {number} worldX - 적 월드 X
+     * @param {number} worldY - 적 월드 Y
+     */
+    spawnGoldCoin(worldX, worldY) {
+        const s = this.camera.worldToScreen(worldX, worldY);
+        const a = this.hud.getGoldAnchor(this.width);
+        this.goldFx.spawn(s.x, s.y, a.x, a.y);
     }
 
     /**

@@ -442,8 +442,9 @@ export class Enemy {
         // 킬 카운트 증가
         game.player.killCount++;
 
-        // 골드 획득
+        // 골드 획득 (즉시 적립) + HUD로 빨려드는 코인 연출
         game.goldEarned += this._calcGoldValue(game);
+        game.spawnGoldCoin(this.x, this.y);
 
         // 경험치 보석 드롭
         const gem = game.gems.get();
