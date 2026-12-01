@@ -7,7 +7,7 @@
  */
 
 const MAX_COINS = 22;      // 동시 코인 캡
-const DUR = 0.55;          // 비행 시간(초, 개체별 약간 변동)
+const DUR = 0.72;          // 비행 시간(초, 개체별 약간 변동) — 살짝 길게 해 스르륵
 const COIN_SRC = 'assets/effects/coin_sheet.png';  // 왕관 금화 회전 시트(1×6)
 const COIN_FRAMES = 6;     // 회전 프레임 수
 const SPIN_MS = 70;        // 프레임당 ms (6프레임 ≈ 0.42초에 한 바퀴)
@@ -15,7 +15,8 @@ const FRAME_W = [1, 0.8, 0.45, 0.12, 0.45, 0.8];  // 프레임별 코인 가로�
 const COIN_GLOW = false;   // 코인 뒤 글로우 on/off (사용자 선택: 제거)
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const easeInQuad = (t) => t * t;   // 도착할수록 가속(빨려드는 느낌)
+// 부드러운 가속→감속(smoothstep): 출발·도착이 매끄러워 '텔레포트' 느낌 제거
+const easeMove = (t) => t * t * (3 - 2 * t);
 
 export class GoldFx {
     static _img = null;   // 코인 스프라이트(공유)
@@ -77,7 +78,7 @@ export class GoldFx {
         const now = performance.now();
 
         for (const c of this.coins) {
-            const e = easeInQuad(clamp01(c.t));
+            const e = easeMove(clamp01(c.t));
             const u = 1 - e;
             // 2차 베지어 (출발 → 제어점 → 목표)
             const x = u * u * c.sx + 2 * u * e * c.cx + e * e * c.tx;
