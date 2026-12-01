@@ -8,7 +8,9 @@
 
 const MAX_COINS = 22;      // 동시 코인 캡
 const DUR = 0.55;          // 비행 시간(초, 개체별 약간 변동)
-const COIN_SRC = 'assets/effects/coin.png';  // 왕관 금화 스프라이트
+const COIN_SRC = 'assets/effects/coin_sheet.png';  // 왕관 금화 회전 시트(1×6)
+const COIN_FRAMES = 6;     // 회전 프레임 수
+const SPIN_MS = 70;        // 프레임당 ms (6프레임 ≈ 0.42초에 한 바퀴)
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const easeInQuad = (t) => t * t;   // 도착할수록 가속(빨려드는 느낌)
@@ -39,9 +41,9 @@ export class GoldFx {
      */
     spawn(sx, sy, tx, ty) {
         if (this.coins.length >= MAX_COINS) return;  // 넘치면 생략(골드는 이미 적립)
-        // 제어점: 목표 쪽으로 치우친 중간점을 위로 띄워 포물선(흔들림 최소화)
-        const cx = sx * 0.35 + tx * 0.65 + (Math.random() - 0.5) * 36;
-        const cy = Math.min(sy, ty) - 40 - Math.random() * 45;
+        // 제어점: 목표 쪽으로 크게 치우치고 호를 낮춰 거의 직진(좌측 스윙 방지)
+        const cx = sx * 0.25 + tx * 0.75 + (Math.random() - 0.5) * 24;
+        const cy = Math.min(sy, ty) - 18 - Math.random() * 22;
         this.coins.push({
             sx, sy, tx, ty, cx, cy,
             t: 0,
@@ -87,11 +89,13 @@ export class GoldFx {
             ctx.globalCompositeOperation = 'source-over';
 
             if (ready) {
-                // 금화 스프라이트 (가로 스케일로 가볍게 회전감)
+                // 금화 회전 시트 — 프레임 재생(개체별 위상으로 제각각)
+                const fw = img.naturalWidth / COIN_FRAMES;
+                const fh = img.naturalHeight;
+                const frame = Math.floor(now / SPIN_MS + c.phase * COIN_FRAMES) % COIN_FRAMES;
                 const sz = r * 2.4;
-                const spin = 0.4 + 0.6 * Math.abs(Math.cos(now * 0.012 + c.phase));
-                const w = sz * (img.naturalWidth / img.naturalHeight) * spin;
-                ctx.drawImage(img, -w / 2, -sz / 2, w, sz);
+                const w = sz * (fw / fh);
+                ctx.drawImage(img, frame * fw, 0, fw, fh, -w / 2, -sz / 2, w, sz);
             } else {
                 // 폴백: 금색 원
                 ctx.fillStyle = '#ffcf3f';
