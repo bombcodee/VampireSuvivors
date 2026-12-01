@@ -72,6 +72,8 @@ export class Game {
         // 고해상도(HiDPI) 대응: 디스플레이 배율만큼 백킹 해상도를 올려 선명하게.
         // 브라우저 줌/모니터가 바뀌면 배율도 바뀌므로, resize 때마다 재적용(유동 대응).
         this._dpr = 0;
+        this._cssW = 0;    // 현재 표시(CSS) 크기 — 반응형 재적용 판단용
+        this._cssH = 0;
         this._applyResolution();
         window.addEventListener('resize', () => this._applyResolution());
 
@@ -149,6 +151,9 @@ export class Game {
         // AudioContext resume (브라우저 정책: 첫 인터랙션 시 자동 resume)
         this._setupAudioResume();
 
+        // 창이 완전히 가려지면(다른 창 최대화 등) 사운드도 같이 일시정지
+        this._setupVisibilityPause();
+
         // 음소거 버튼 (우측 하단, 항상 표시)
         this._muteBtn = { cx: CANVAS_WIDTH - 22, cy: CANVAS_HEIGHT - 22, r: 14 };
         this._setupMuteButton();
@@ -161,15 +166,25 @@ export class Game {
      */
     _applyResolution() {
         const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));  // 성능 위해 3배까지만
-        if (dpr === this._dpr) return;   // 안 바뀌었으면 스킵 (불필요한 캔버스 초기화 방지)
-        this._dpr = dpr;
 
-        this.canvas.width = CANVAS_WIDTH * dpr;
-        this.canvas.height = CANVAS_HEIGHT * dpr;
-        this.canvas.style.width = CANVAS_WIDTH + 'px';
-        this.canvas.style.height = CANVAS_HEIGHT + 'px';
-        // canvas.width 설정 시 transform이 초기화되므로 배율을 다시 적용
-        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // 창에 맞춰 비율(4:3) 유지하며 최대 크기로 — 어떤 화면/배율이든 꽉 차게(레터박스)
+        const scale = Math.min(window.innerWidth / CANVAS_WIDTH, window.innerHeight / CANVAS_HEIGHT);
+        const cssW = Math.max(1, Math.round(CANVAS_WIDTH * scale));
+        const cssH = Math.max(1, Math.round(CANVAS_HEIGHT * scale));
+
+        // 변화 없으면 스킵 (불필요한 캔버스 초기화 방지)
+        if (dpr === this._dpr && cssW === this._cssW && cssH === this._cssH) return;
+        this._dpr = dpr;
+        this._cssW = cssW;
+        this._cssH = cssH;
+
+        // 백킹 해상도 = 표시크기 × DPR (선명). 표시크기 = 창에 맞춘 CSS 크기
+        this.canvas.width = Math.round(cssW * dpr);
+        this.canvas.height = Math.round(cssH * dpr);
+        this.canvas.style.width = cssW + 'px';
+        this.canvas.style.height = cssH + 'px';
+        // 논리 800×600 좌표를 백킹 전체로 매핑 (canvas.width 설정 시 transform이 초기화되므로 재적용)
+        this.ctx.setTransform(this.canvas.width / CANVAS_WIDTH, 0, 0, this.canvas.height / CANVAS_HEIGHT, 0, 0);
     }
 
     /**
@@ -275,6 +290,27 @@ export class Game {
         this.canvas.addEventListener('click', resume);
         document.addEventListener('keydown', resume);
         document.addEventListener('mousemove', resume);
+    }
+
+    /**
+     * 창 가려짐(occlusion) 대응 — 사운드 일시정지
+     * - 다른 창을 최대화하면 브라우저가 페이지를 '숨김(hidden)'으로 판정한다
+     * - 그때 requestAnimationFrame이 멈춰서 화면/게임로직은 자동으로 정지되지만,
+     *   사운드(AudioContext)는 독립적으로 계속 재생되는 게 문제였다
+     * - 그래서 숨김 상태가 되면 사운드도 suspend, 복귀하면 resume 해서 맞춰준다
+     * - 게임 상태(STATE)는 건드리지 않는다 → 복귀 시 멈췄던 장면에서 그대로 이어서 진행
+     *   (dt는 _gameLoop에서 0.1초로 제한되어 있어 복귀 순간 순간이동이 없음)
+     */
+    _setupVisibilityPause() {
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                // 숨김 → 사운드 정지 (화면은 rAF가 알아서 멈춤)
+                this.sound.suspend();
+            } else {
+                // 복귀 → 사운드 재개
+                this.sound.resume();
+            }
+        });
     }
 
     /**

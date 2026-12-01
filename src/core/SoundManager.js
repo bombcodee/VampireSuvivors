@@ -74,6 +74,19 @@ export class SoundManager {
     }
 
     /**
+     * AudioContext를 일시정지한다 (창이 완전히 가려졌을 때 호출)
+     * - BGM·효과음이 전부 하나의 AudioContext에 물려 있어서,
+     *   suspend() 한 번이면 모든 소리가 같이 멈춘다 (resume()의 짝)
+     * - 오디오의 내부 시계(currentTime)도 함께 멈췄다가 resume 시 이어서 재생
+     */
+    suspend() {
+        if (this._ctx.state === 'running') {
+            return this._ctx.suspend();
+        }
+        return Promise.resolve();
+    }
+
+    /**
      * 효과음을 재생한다
      * @param {string} soundId - 사운드 ID (hit, kill, levelup, evolve, pickup, chest, bosswarn, ui_click)
      */

@@ -5,6 +5,7 @@
  * - 게임 전체에서 하나만 존재 (Game이 소유)
  */
 import { normalize } from '../utils/MathUtils.js';
+import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../data/config.js';
 
 export class Input {
     constructor(canvas) {
@@ -53,16 +54,12 @@ export class Input {
 
         // 마우스 이동
         this._canvas.addEventListener('mousemove', (e) => {
-            const rect = this._canvas.getBoundingClientRect();
-            this.mouseX = e.clientX - rect.left;
-            this.mouseY = e.clientY - rect.top;
+            this._updateMouse(e);
         });
 
         // 마우스 클릭
         this._canvas.addEventListener('click', (e) => {
-            const rect = this._canvas.getBoundingClientRect();
-            this.mouseX = e.clientX - rect.left;
-            this.mouseY = e.clientY - rect.top;
+            this._updateMouse(e);
             this.mouseClicked = true;
         });
 
@@ -70,6 +67,20 @@ export class Input {
         window.addEventListener('blur', () => {
             this._keysDown.clear();
         });
+    }
+
+    /**
+     * 마우스 좌표를 논리 좌표(800×600)로 변환해 저장한다
+     * - 캔버스가 창 크기에 맞춰 확대/축소(반응형)되므로, CSS 표시크기 기준 좌표를
+     *   논리 좌표로 환산해야 UI 클릭이 정확해진다
+     * @param {MouseEvent} e
+     */
+    _updateMouse(e) {
+        const rect = this._canvas.getBoundingClientRect();
+        const sx = rect.width ? CANVAS_WIDTH / rect.width : 1;
+        const sy = rect.height ? CANVAS_HEIGHT / rect.height : 1;
+        this.mouseX = (e.clientX - rect.left) * sx;
+        this.mouseY = (e.clientY - rect.top) * sy;
     }
 
     /**
