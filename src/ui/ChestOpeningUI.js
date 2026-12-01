@@ -183,20 +183,28 @@ export class ChestOpeningUI {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
 
-        // 떠오르는 보석빛 (열림 후반에 위로 상승·점멸 — "안에서 뭔가 나온다")
+        // 떠오르는 "보물의 광채" — 금빛 반짝 별(스파클). 위로 상승하며 회전·점멸
         const riseP = clamp01((openP - 0.3) / 0.7);
         if (riseP > 0) {
             const oy = oy0 - 20 - 70 * riseP;
-            const pulse = 0.7 + 0.3 * Math.sin(t * 12);
-            const r = (6 + 11 * riseP) * pulse;
-            ctx.fillStyle = `rgba(255, 245, 200, ${0.9 * (1 - riseP * 0.25)})`;
+            const pulse = 0.7 + 0.3 * Math.sin(t * 10);
+            const R = (12 + 16 * riseP) * pulse;
+            const a = 1 - riseP * 0.2;
+            // 중심 글로우 원
+            ctx.fillStyle = `rgba(255, 235, 170, ${0.85 * a})`;
             ctx.beginPath();
-            ctx.arc(cx, oy, r, 0, Math.PI * 2);
+            ctx.arc(cx, oy, R * 0.42, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * (1 - riseP * 0.25)})`;
-            ctx.beginPath();
-            ctx.arc(cx, oy, r * 0.5, 0, Math.PI * 2);
-            ctx.fill();
+            // 4방향 큰 별빛(흰빛)
+            ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * a})`;
+            this._star(ctx, cx, oy, R, R * 0.16);
+            // 대각 작은 별빛(금빛) — 45도 회전
+            ctx.save();
+            ctx.translate(cx, oy);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillStyle = `rgba(255, 225, 140, ${0.7 * a})`;
+            this._star(ctx, 0, 0, R * 0.62, R * 0.12);
+            ctx.restore();
         }
 
         // 반짝이 입자
@@ -212,5 +220,23 @@ export class ChestOpeningUI {
         }
 
         ctx.restore();
+    }
+
+    /** 4방향 반짝 별(스파클) — 세로/가로 얇은 다이아 2개 */
+    _star(ctx, cx, cy, len, wid) {
+        ctx.beginPath();  // 세로
+        ctx.moveTo(cx, cy - len);
+        ctx.lineTo(cx + wid, cy);
+        ctx.lineTo(cx, cy + len);
+        ctx.lineTo(cx - wid, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();  // 가로
+        ctx.moveTo(cx - len, cy);
+        ctx.lineTo(cx, cy - wid);
+        ctx.lineTo(cx + len, cy);
+        ctx.lineTo(cx, cy + wid);
+        ctx.closePath();
+        ctx.fill();
     }
 }

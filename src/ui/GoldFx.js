@@ -27,9 +27,9 @@ export class GoldFx {
      */
     spawn(sx, sy, tx, ty) {
         if (this.coins.length >= MAX_COINS) return;  // 넘치면 생략(골드는 이미 적립)
-        // 제어점: 중간을 위로 띄우고 좌우로 살짝 흩어 포물선
-        const cx = (sx + tx) / 2 + (Math.random() - 0.5) * 90;
-        const cy = Math.min(sy, ty) - 50 - Math.random() * 60;
+        // 제어점: 목표 쪽으로 치우친 중간점을 위로 띄워 포물선(흔들림 최소화)
+        const cx = sx * 0.35 + tx * 0.65 + (Math.random() - 0.5) * 36;
+        const cy = Math.min(sy, ty) - 40 - Math.random() * 45;
         this.coins.push({
             sx, sy, tx, ty, cx, cy,
             t: 0,

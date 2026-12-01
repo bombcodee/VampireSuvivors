@@ -9,6 +9,7 @@ export class HUD {
     constructor() {
         this._padding = 12;  // 화면 가장자리 여백
         this._goldPopAt = -1;  // 골드 톡 튐 시작 시각(performance.now), -1=없음
+        this._goldCenter = null;  // 골드 텍스트 중앙 좌표(코인 도착점, 매 프레임 측정)
     }
 
     /** 골드 획득(코인 도착) 시 호출 — HUD 골드 숫자가 톡 튀게 */
@@ -17,15 +18,14 @@ export class HUD {
     }
 
     /**
-     * 코인이 날아올 목표 좌표(골드 표시 위치, 화면좌표)
+     * 코인이 날아올 목표 좌표(골드 텍스트 중앙, 화면좌표)
+     * - _drawGold에서 실제 그린 텍스트 폭으로 측정해 저장(한 프레임 전 값, 충분)
      * @param {number} canvasWidth
      * @returns {{x:number, y:number}}
      */
     getGoldAnchor(canvasWidth) {
-        return {
-            x: canvasWidth - this._padding - 26,
-            y: UI.EXP_BAR_HEIGHT + 42 - 5,
-        };
+        if (this._goldCenter) return this._goldCenter;
+        return { x: canvasWidth - this._padding - 40, y: UI.EXP_BAR_HEIGHT + 42 - 5 };
     }
 
     /**
@@ -187,8 +187,15 @@ export class HUD {
      * 골드를 그린다 (우상단, 킬 수 아래)
      */
     _drawGold(ctx, goldEarned, canvasWidth) {
-        const x = canvasWidth - this._padding;
+        const rightX = canvasWidth - this._padding;
         const y = UI.EXP_BAR_HEIGHT + 42;
+        const text = `Gold: ${goldEarned}`;
+
+        // 텍스트 폭 측정 → 중앙 좌표 저장(코인 도착점)
+        ctx.font = `14px ${UI.FONT_FAMILY}`;
+        ctx.textAlign = 'right';
+        const tw = ctx.measureText(text).width;
+        this._goldCenter = { x: rightX - tw / 2, y: y - 5 };
 
         // 코인 도착 시 톡 튐(220ms 동안 커졌다 밝아짐)
         const pop = this._goldPopAt < 0
@@ -197,12 +204,12 @@ export class HUD {
         const scale = 1 + 0.35 * pop;
 
         ctx.save();
-        ctx.translate(x, y);
+        ctx.translate(rightX, y);
         ctx.scale(scale, scale);
         ctx.fillStyle = pop > 0 ? '#fff3b0' : '#ffd54f';
         ctx.font = `14px ${UI.FONT_FAMILY}`;
         ctx.textAlign = 'right';
-        ctx.fillText(`Gold: ${goldEarned}`, 0, 0);
+        ctx.fillText(text, 0, 0);
         ctx.restore();
     }
 
