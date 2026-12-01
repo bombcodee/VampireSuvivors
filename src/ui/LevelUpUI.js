@@ -10,7 +10,7 @@ import { CardSelector } from './CardSelector.js';
 export class LevelUpUI {
     constructor() {
         this.choices = [];          // 현재 표시중인 선택지
-        this.selector = new CardSelector({ cardW: 300, cardH: 65, gapY: 12, topOffset: 55 });
+        this.selector = new CardSelector({ cardW: 234, cardH: 124, gapX: 16, centerYFrac: 0.58 });
     }
 
     /**
@@ -38,81 +38,89 @@ export class LevelUpUI {
         ctx.fillStyle = UI.OVERLAY_COLOR;
         ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-        // 타이틀
+        const titleY = Math.round(canvasHeight * 0.22);
+
+        // 타이틀 (LEVEL UP!만 크게)
         ctx.fillStyle = '#ffd54f';
-        ctx.font = `bold 36px ${UI.FONT_FAMILY}`;
+        ctx.font = `bold 34px ${UI.FONT_FAMILY}`;
         ctx.textAlign = 'center';
-        ctx.fillText('LEVEL UP!', canvasWidth / 2, canvasHeight / 2 - 140);
+        ctx.fillText('LEVEL UP!', canvasWidth / 2, titleY);
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `16px ${UI.FONT_FAMILY}`;
-        ctx.fillText('Choose an upgrade:', canvasWidth / 2, canvasHeight / 2 - 105);
+        // 부제 + 안내 (작게)
+        ctx.fillStyle = '#cfd8dc';
+        ctx.font = `13px ${UI.FONT_FAMILY}`;
+        ctx.fillText('Choose an upgrade', canvasWidth / 2, titleY + 24);
+        ctx.fillStyle = '#8a9aa3';
+        ctx.font = `11px ${UI.FONT_FAMILY}`;
+        ctx.fillText('← → / A D  이동    Enter · Space  선택    1~9 바로선택', canvasWidth / 2, titleY + 42);
 
-        // 조작 안내
-        ctx.fillStyle = '#90a4ae';
-        ctx.font = `12px ${UI.FONT_FAMILY}`;
-        ctx.fillText('↑↓ / W S  이동    Enter · Space  선택    1~9 바로선택', canvasWidth / 2, canvasHeight / 2 - 82);
-
-        // 카드 그리기 (CardSelector가 계산한 위치에)
+        // 카드 그리기
         const rects = this.selector.rects();
         for (let i = 0; i < this.choices.length; i++) {
-            this._drawChoiceCard(ctx, this.choices[i], rects[i], i === this.selector.selected);
+            this._drawChoiceCard(ctx, this.choices[i], rects[i], i === this.selector.selected, i);
         }
 
-        // 페이지 표시 (여러 페이지일 때만)
-        this._drawPager(ctx, canvasWidth, canvasHeight);
-    }
-
-    /** 페이지 인디케이터 (◀ n/m ▶) */
-    _drawPager(ctx, canvasWidth, canvasHeight) {
-        if (this.selector.pages <= 1) return;
-        ctx.fillStyle = '#b0bec5';
-        ctx.font = `14px ${UI.FONT_FAMILY}`;
-        ctx.textAlign = 'center';
-        ctx.fillText(
-            `◀  ${this.selector.page + 1} / ${this.selector.pages}  ▶   ( ← → · A D 로 페이지 이동 )`,
-            canvasWidth / 2, canvasHeight - 24
-        );
+        // 캐러셀일 때만 좌우 위치 표시
+        if (this.selector.overflow) {
+            ctx.fillStyle = '#90a4ae';
+            ctx.font = `13px ${UI.FONT_FAMILY}`;
+            ctx.textAlign = 'center';
+            ctx.fillText(`◀  ${this.selector.selected + 1} / ${this.choices.length}  ▶`, canvasWidth / 2, canvasHeight - 26);
+        }
     }
 
     /**
-     * 선택지 카드를 그린다
+     * 선택지 카드를 그린다 (세로 패널)
      */
-    _drawChoiceCard(ctx, choice, rect, isActive) {
+    _drawChoiceCard(ctx, choice, rect, isActive, index) {
         if (!choice || !rect) return;
         ctx.save();
 
-        if (isActive) {
-            ctx.fillStyle = '#37474f';
-            ctx.shadowColor = choice.color;
-            ctx.shadowBlur = 15;
-        } else {
-            ctx.fillStyle = '#263238';
-        }
-        this._roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 8);
+        // 배경
+        ctx.fillStyle = isActive ? '#2f3b43' : '#222b30';
+        this._roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 10);
         ctx.fill();
 
-        ctx.strokeStyle = isActive ? choice.color : '#546e7a';
-        ctx.lineWidth = isActive ? 2 : 1;
-        this._roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 8);
+        // 테두리 (활성 시 색상 글로우)
+        if (isActive) { ctx.shadowColor = choice.color; ctx.shadowBlur = 16; }
+        ctx.strokeStyle = isActive ? choice.color : '#3b4a52';
+        ctx.lineWidth = isActive ? 2.5 : 1;
+        this._roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 10);
         ctx.stroke();
-
         ctx.shadowBlur = 0;
 
-        // 왼쪽 색상 바
+        // 상단 색상 바
         ctx.fillStyle = choice.color;
-        ctx.fillRect(rect.x, rect.y + 4, 4, rect.height - 8);
+        ctx.fillRect(rect.x + 3, rect.y + 3, rect.width - 6, 5);
+
+        // 번호 뱃지 (키보드 1~9)
+        const bx = rect.x + 20, by = rect.y + 30;
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = choice.color; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold 12px ${UI.FONT_FAMILY}`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(index + 1), bx, by + 1);
+        ctx.textBaseline = 'alphabetic';
 
         // 이름
         ctx.fillStyle = '#ffffff';
-        ctx.font = `bold 16px ${UI.FONT_FAMILY}`;
+        ctx.font = `bold 14px ${UI.FONT_FAMILY}`;
         ctx.textAlign = 'left';
-        ctx.fillText(choice.name, rect.x + 16, rect.y + 28);
+        const nameLines = CardSelector.wrap(ctx, choice.name, rect.width - 44, 1);
+        ctx.fillText(nameLines[0], rect.x + 38, by + 5);
 
-        // 설명
+        // 설명 (줄바꿈)
         ctx.fillStyle = '#b0bec5';
-        ctx.font = `13px ${UI.FONT_FAMILY}`;
-        ctx.fillText(choice.description, rect.x + 16, rect.y + 50);
+        ctx.font = `12px ${UI.FONT_FAMILY}`;
+        const lines = CardSelector.wrap(ctx, choice.description, rect.width - 28, 3);
+        let ly = rect.y + 62;
+        for (const line of lines) {
+            ctx.fillText(line, rect.x + 15, ly);
+            ly += 17;
+        }
 
         ctx.restore();
     }

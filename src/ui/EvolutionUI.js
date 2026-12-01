@@ -11,7 +11,7 @@ export class EvolutionUI {
     constructor() {
         this.evolutions = [];       // 진화 가능 목록
         this.isFallback = false;    // 폴백 보상 모드인지
-        this.selector = new CardSelector({ cardW: 340, cardH: 65, gapY: 12, topOffset: 55 });
+        this.selector = new CardSelector({ cardW: 248, cardH: 128, gapX: 16, centerYFrac: 0.58 });
     }
 
     /**
@@ -37,93 +37,95 @@ export class EvolutionUI {
         ctx.fillStyle = UI.OVERLAY_COLOR;
         ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-        // 금색 타이틀 + 안내
+        const titleY = Math.round(canvasHeight * 0.22);
+
+        // 금색 타이틀 (크게) + 안내 (작게)
         ctx.fillStyle = '#ffd700';
-        ctx.font = `bold 36px ${UI.FONT_FAMILY}`;
+        ctx.font = `bold 34px ${UI.FONT_FAMILY}`;
         ctx.textAlign = 'center';
 
         if (this.isFallback) {
-            ctx.fillText('TREASURE CHEST!', canvasWidth / 2, canvasHeight / 2 - 100);
-            ctx.fillStyle = '#90a4ae';
+            ctx.fillText('TREASURE CHEST!', canvasWidth / 2, titleY);
+            ctx.fillStyle = '#9aa0a6';
             ctx.font = `12px ${UI.FONT_FAMILY}`;
-            ctx.fillText('Enter · Space · 클릭  으로 받기', canvasWidth / 2, canvasHeight / 2 - 72);
+            ctx.fillText('Enter · Space · 클릭  으로 받기', canvasWidth / 2, titleY + 26);
         } else {
-            ctx.fillText('WEAPON EVOLUTION!', canvasWidth / 2, canvasHeight / 2 - 140);
-            ctx.fillStyle = '#fff9c4';
-            ctx.font = `16px ${UI.FONT_FAMILY}`;
-            ctx.fillText('Choose a weapon to evolve:', canvasWidth / 2, canvasHeight / 2 - 105);
-            ctx.fillStyle = '#90a4ae';
-            ctx.font = `12px ${UI.FONT_FAMILY}`;
-            ctx.fillText('↑↓ / W S  이동    Enter · Space  선택    1~9 바로선택', canvasWidth / 2, canvasHeight / 2 - 82);
+            ctx.fillText('WEAPON EVOLUTION!', canvasWidth / 2, titleY);
+            ctx.fillStyle = '#e8dca0';
+            ctx.font = `13px ${UI.FONT_FAMILY}`;
+            ctx.fillText('Choose a weapon to evolve', canvasWidth / 2, titleY + 24);
+            ctx.fillStyle = '#9aa0a6';
+            ctx.font = `11px ${UI.FONT_FAMILY}`;
+            ctx.fillText('← → / A D  이동    Enter · Space  선택    1~9 바로선택', canvasWidth / 2, titleY + 42);
         }
 
         // 카드 그리기
         const items = this.isFallback ? [this._getFallbackCard()] : this.evolutions;
         const rects = this.selector.rects();
         for (let i = 0; i < items.length; i++) {
-            this._drawCard(ctx, items[i], rects[i], i === this.selector.selected);
+            this._drawCard(ctx, items[i], rects[i], i === this.selector.selected, i);
         }
 
-        // 페이지 표시
-        this._drawPager(ctx, canvasWidth, canvasHeight);
+        // 캐러셀일 때만 좌우 위치 표시
+        if (this.selector.overflow) {
+            ctx.fillStyle = '#d7c27a';
+            ctx.font = `13px ${UI.FONT_FAMILY}`;
+            ctx.textAlign = 'center';
+            ctx.fillText(`◀  ${this.selector.selected + 1} / ${items.length}  ▶`, canvasWidth / 2, canvasHeight - 26);
+        }
     }
 
-    /** 페이지 인디케이터 (◀ n/m ▶) */
-    _drawPager(ctx, canvasWidth, canvasHeight) {
-        if (this.selector.pages <= 1) return;
-        ctx.fillStyle = '#d7c27a';
-        ctx.font = `14px ${UI.FONT_FAMILY}`;
-        ctx.textAlign = 'center';
-        ctx.fillText(
-            `◀  ${this.selector.page + 1} / ${this.selector.pages}  ▶   ( ← → · A D 로 페이지 이동 )`,
-            canvasWidth / 2, canvasHeight - 24
-        );
-    }
-
-    _drawCard(ctx, item, rect, isActive) {
+    _drawCard(ctx, item, rect, isActive, index) {
         if (!item || !rect) return;
+        const color = item.config?.COLOR || '#ffd700';
         ctx.save();
 
-        // 카드 배경 (금색 테마)
-        if (isActive) {
-            ctx.fillStyle = '#4a3800';
-            ctx.shadowColor = '#ffd700';
-            ctx.shadowBlur = 20;
-        } else {
-            ctx.fillStyle = '#2a2000';
-        }
-        this._roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 8);
+        // 배경 (금색 테마)
+        ctx.fillStyle = isActive ? '#43350a' : '#241d06';
+        this._roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 10);
         ctx.fill();
 
-        ctx.strokeStyle = isActive ? '#ffd700' : '#8b7500';
-        ctx.lineWidth = isActive ? 2 : 1;
-        this._roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 8);
+        if (isActive) { ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 18; }
+        ctx.strokeStyle = isActive ? '#ffd700' : '#7a6710';
+        ctx.lineWidth = isActive ? 2.5 : 1;
+        this._roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 10);
         ctx.stroke();
-
         ctx.shadowBlur = 0;
 
-        // 왼쪽 색상 바
-        const color = item.config?.COLOR || '#ffd700';
+        // 상단 색상 바
         ctx.fillStyle = color;
-        ctx.fillRect(rect.x, rect.y + 4, 4, rect.height - 8);
+        ctx.fillRect(rect.x + 3, rect.y + 3, rect.width - 6, 5);
 
-        // 이름
+        // 번호 뱃지
+        const bx = rect.x + 20, by = rect.y + 30;
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = '#ffffff';
-        ctx.font = `bold 16px ${UI.FONT_FAMILY}`;
+        ctx.font = `bold 12px ${UI.FONT_FAMILY}`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(index + 1), bx, by + 1);
+        ctx.textBaseline = 'alphabetic';
+
+        // 이름 (진화는 "기본 → 진화" 2줄 허용)
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold 14px ${UI.FONT_FAMILY}`;
         ctx.textAlign = 'left';
-        if (this.isFallback) {
-            ctx.fillText(item.name, rect.x + 16, rect.y + 28);
-        } else {
-            const baseName = item.baseWeapon?.name || '???';
-            const evoName = item.config.NAME;
-            ctx.fillText(`${baseName}  →  ${evoName}`, rect.x + 16, rect.y + 28);
-        }
+        const nameText = this.isFallback
+            ? item.name
+            : `${item.baseWeapon?.name || '???'} → ${item.config.NAME}`;
+        const nameLines = CardSelector.wrap(ctx, nameText, rect.width - 44, 2);
+        let ny = by + 5;
+        for (const l of nameLines) { ctx.fillText(l, rect.x + 38, ny); ny += 17; }
 
         // 설명
-        ctx.fillStyle = '#b0bec5';
-        ctx.font = `13px ${UI.FONT_FAMILY}`;
+        ctx.fillStyle = '#c9b98a';
+        ctx.font = `12px ${UI.FONT_FAMILY}`;
         const desc = this.isFallback ? item.description : item.config.DESCRIPTION;
-        ctx.fillText(desc, rect.x + 16, rect.y + 50);
+        const lines = CardSelector.wrap(ctx, desc, rect.width - 28, 2);
+        let ly = rect.y + (nameLines.length > 1 ? 82 : 66);
+        for (const line of lines) { ctx.fillText(line, rect.x + 15, ly); ly += 17; }
 
         ctx.restore();
     }

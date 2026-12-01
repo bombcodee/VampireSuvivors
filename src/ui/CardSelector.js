@@ -1,73 +1,61 @@
 /**
- * 카드 선택기 (CardSelector)
- * - 세로 카드 목록의 레이아웃 + 선택(마우스/키보드) + 페이지 가로 슬라이드를 담당하는 공용 모듈
- * - 화면에 다 안 들어갈 만큼 카드가 많으면 자동으로 '페이지'로 나누고, 좌우로 슬라이드한다
- * - 카드 '그리기'는 각 UI(LevelUpUI/EvolutionUI)가 rects()로 받은 사각형에 직접 그린다 (표현 분리)
- * - 조작: ↑↓/W·S(1칸 이동, 페이지 자동 전환) · ←→/A·D(페이지 이동) · Enter/Space(확정) · 1~9(직접선택) · 마우스 호버/클릭
+ * 카드 선택기 (CardSelector) — 가로 한 줄 캐러셀
+ * - 카드를 가로로 한 줄에 배치하고 좌우(←→/A·D)로 고른다
+ * - 카드가 화면보다 많으면 선택 카드를 가운데 두고 좌우로 슬라이드(캐러셀)
+ * - 카드 '그리기'는 각 UI가 rects()로 받은 사각형에 직접 그린다 (표현 분리)
  */
 export class CardSelector {
     /**
-     * @param {Object} opts - { cardW, cardH, gapY, topOffset }
+     * @param {Object} opts - { cardW, cardH, gapX, centerYFrac }
      */
     constructor(opts = {}) {
-        this.cardW = opts.cardW ?? 320;
-        this.cardH = opts.cardH ?? 65;
-        this.gapY = opts.gapY ?? 12;
-        this.topOffset = opts.topOffset ?? 60;  // 카드 영역 상단 = 화면중앙 - topOffset
+        this.cardW = opts.cardW ?? 240;
+        this.cardH = opts.cardH ?? 120;
+        this.gapX = opts.gapX ?? 16;
+        this.centerYFrac = opts.centerYFrac ?? 0.56;  // 카드 줄의 세로 중심(화면 비율)
 
-        this.n = 0;              // 카드 수
-        this.selected = 0;       // 활성(강조) 인덱스
-        this.maxRows = 1;        // 한 페이지에 들어가는 행 수
-        this.pages = 1;          // 전체 페이지 수
-        this.page = 0;           // 현재 페이지
-        this._scrollX = 0;       // 가로 슬라이드 현재값(애니메이션)
-        this._rects = [];        // 각 카드의 화면 사각형(슬라이드 반영)
+        this.n = 0;
+        this.selected = 0;
+        this.overflow = false;   // 한 줄에 다 안 들어가 캐러셀인지
+        this._scrollX = 0;
+        this._rects = [];
     }
 
-    /** 카드 개수를 설정한다 (목록 갱신 시) */
     setCount(n) {
         this.n = n;
         this.selected = 0;
-        this.page = 0;
         this._scrollX = 0;
     }
 
-    /** 레이아웃 계산 + 슬라이드 애니메이션 (매 프레임) */
+    /** 레이아웃 + 슬라이드 애니메이션 */
     _layout(cw, ch) {
-        const top = Math.round(ch / 2 - this.topOffset);
-        const avail = (ch - 24) - top;                       // 카드가 쓸 수 있는 세로 공간
-        const unit = this.cardH + this.gapY;
-        this.maxRows = Math.max(1, Math.floor((avail + this.gapY) / unit));
-        this.pages = Math.max(1, Math.ceil(this.n / this.maxRows));
-        this.page = Math.min(Math.floor(this.selected / this.maxRows), this.pages - 1);
+        const stride = this.cardW + this.gapX;
+        const rowWidth = this.n * this.cardW + Math.max(0, this.n - 1) * this.gapX;
+        this.overflow = rowWidth > cw - 40;
 
-        // 페이지 가로 슬라이드(한 페이지 = 화면 폭만큼 떨어뜨림) — 부드럽게 수렴
-        const stride = cw;
-        const target = this.page * stride;
-        this._scrollX += (target - this._scrollX) * 0.25;
-        if (Math.abs(target - this._scrollX) < 0.5) this._scrollX = target;
-
-        const anchorX = Math.round(cw / 2 - this.cardW / 2);
+        const top = Math.round(ch * this.centerYFrac - this.cardH / 2);
         this._rects = [];
-        for (let i = 0; i < this.n; i++) {
-            const pg = Math.floor(i / this.maxRows);
-            const row = i % this.maxRows;
-            const rowsThisPage = Math.min(this.maxRows, this.n - pg * this.maxRows);
-            const stackH = rowsThisPage * unit - this.gapY;
-            const colTop = top + Math.max(0, Math.round((avail - stackH) / 2));
-            this._rects.push({
-                x: Math.round(anchorX + pg * stride - this._scrollX),
-                y: colTop + row * unit,
-                width: this.cardW,
-                height: this.cardH,
-            });
+
+        if (!this.overflow) {
+            // 한 줄에 다 들어감 → 가운데 정렬(슬라이드 없음)
+            const startX = Math.round((cw - rowWidth) / 2);
+            this._scrollX = 0;
+            for (let i = 0; i < this.n; i++) {
+                this._rects.push({ x: startX + i * stride, y: top, width: this.cardW, height: this.cardH });
+            }
+        } else {
+            // 캐러셀: 선택 카드를 화면 중앙에 두고 부드럽게 슬라이드
+            const anchorX = Math.round(cw / 2 - this.cardW / 2);
+            const target = this.selected * stride;
+            this._scrollX += (target - this._scrollX) * 0.25;
+            if (Math.abs(target - this._scrollX) < 0.5) this._scrollX = target;
+            for (let i = 0; i < this.n; i++) {
+                this._rects.push({ x: Math.round(anchorX + i * stride - this._scrollX), y: top, width: this.cardW, height: this.cardH });
+            }
         }
     }
 
-    /**
-     * 입력 처리 (매 프레임)
-     * @returns {number} 확정된 인덱스 (-1이면 미확정)
-     */
+    /** 입력 처리 @returns {number} 확정 인덱스(-1=미확정) */
     update(input, cw, ch) {
         this._layout(cw, ch);
         const n = this.n;
@@ -78,33 +66,26 @@ export class CardSelector {
         const hover = this._hit(input.mouseX, input.mouseY);
         if (hover >= 0) this.selected = hover;
 
-        // 키보드 이동
-        if (input.isKeyPressed('ArrowUp') || input.isKeyPressed('KeyW')) {
+        // 키보드 이동 (좌우 기본, 상하도 동일 동작)
+        if (input.isKeyPressed('ArrowLeft') || input.isKeyPressed('KeyA')
+            || input.isKeyPressed('ArrowUp') || input.isKeyPressed('KeyW')) {
             this.selected = (this.selected - 1 + n) % n;
         }
-        if (input.isKeyPressed('ArrowDown') || input.isKeyPressed('KeyS')) {
+        if (input.isKeyPressed('ArrowRight') || input.isKeyPressed('KeyD')
+            || input.isKeyPressed('ArrowDown') || input.isKeyPressed('KeyS')) {
             this.selected = (this.selected + 1) % n;
         }
-        if (input.isKeyPressed('ArrowLeft') || input.isKeyPressed('KeyA')) {
-            this.selected = Math.max(0, this.selected - this.maxRows);   // 이전 페이지
-        }
-        if (input.isKeyPressed('ArrowRight') || input.isKeyPressed('KeyD')) {
-            this.selected = Math.min(n - 1, this.selected + this.maxRows); // 다음 페이지
-        }
 
-        // 숫자키 직접 선택 (1~9)
+        // 숫자키 직접 선택
         for (let i = 0; i < Math.min(n, 9); i++) {
             if (input.isKeyPressed('Digit' + (i + 1))) return i;
         }
 
-        // 확정
         if (input.isKeyPressed('Enter') || input.isKeyPressed('Space')) return this.selected;
         if (input.mouseClicked && hover >= 0) return hover;
-
         return -1;
     }
 
-    /** 좌표가 어느 카드 위인지 (없으면 -1) */
     _hit(mx, my) {
         for (let i = 0; i < this._rects.length; i++) {
             const r = this._rects[i];
@@ -113,8 +94,38 @@ export class CardSelector {
         return -1;
     }
 
-    /** 각 카드의 화면 사각형 목록 */
     rects() {
         return this._rects;
+    }
+
+    /**
+     * 텍스트를 maxWidth에 맞게 여러 줄로 쪼갠다 (카드 설명 줄바꿈용)
+     * @returns {string[]} 줄 배열
+     */
+    static wrap(ctx, text, maxWidth, maxLines = 2) {
+        if (!text) return [''];
+        const words = String(text).split(' ');
+        const lines = [];
+        let line = '';
+        for (const w of words) {
+            const test = line ? line + ' ' + w : w;
+            if (ctx.measureText(test).width > maxWidth && line) {
+                lines.push(line);
+                line = w;
+                if (lines.length === maxLines - 1) {
+                    // 마지막 줄: 남은 단어 합치고 넘치면 … 처리
+                    let rest = words.slice(words.indexOf(w)).join(' ');
+                    while (ctx.measureText(rest + '…').width > maxWidth && rest.length > 1) {
+                        rest = rest.slice(0, -1);
+                    }
+                    lines.push(rest.length < String(text).length ? rest + '…' : rest);
+                    return lines;
+                }
+            } else {
+                line = test;
+            }
+        }
+        if (line) lines.push(line);
+        return lines;
     }
 }
