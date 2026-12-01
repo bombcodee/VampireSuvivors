@@ -170,52 +170,114 @@ export class ChestOpeningUI {
             ctx.drawImage(img, fi * fw, 0, fw, fh, cx - dW / 2, chestY - dH / 2, dW, dH);
         }
 
-        // 4) 열린 뒤: 떠오르는 보석빛 + 반짝이 (스프라이트의 빛연출 위에 모션 추가)
-        if (openP > 0.05) {
-            this._drawBurst(ctx, cx, mouthY, openP, t);
+        // 4) 열린 뒤: 상자에서 솟는 큰 황금빛 광채 + 보물 떠오름
+        if (openP > 0.03) {
+            this._drawBurst(ctx, cx, mouthY, openP, t, dW);
         }
 
         ctx.restore();
     }
 
-    /** 떠오르는 보석빛 + 반짝이 입자 (origin = 상자 입구) */
-    _drawBurst(ctx, cx, oy0, openP, t) {
+    /** 상자에서 솟는 큰 황금빛 광채 + 보물 떠오름 (origin = 상자 입구) */
+    _drawBurst(ctx, cx, mouthY, openP, t, chestW) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
+        const a = openP;                                  // 전체 세기
+        const shaftH = chestW * (1.0 + 1.5 * openP);      // 빛기둥 높이(위로 쭉)
+        const topY = mouthY - shaftH;
 
-        // 떠오르는 "보물의 광채" — 금빛 반짝 별(스파클). 위로 상승하며 회전·점멸
-        const riseP = clamp01((openP - 0.3) / 0.7);
-        if (riseP > 0) {
-            const oy = oy0 - 20 - 70 * riseP;
-            const pulse = 0.7 + 0.3 * Math.sin(t * 10);
-            const R = (12 + 16 * riseP) * pulse;
-            const a = 1 - riseP * 0.2;
-            // 중심 글로우 원
-            ctx.fillStyle = `rgba(255, 235, 170, ${0.85 * a})`;
+        // 1~3) 소프트 라이트 그룹 (블러로 볼류메트릭 — 납작한 삼각형 티 제거)
+        ctx.save();
+        ctx.filter = 'blur(7px)';
+
+        // 블룸 코어 (큰 소프트 글로우 2겹)
+        for (const layer of [[chestW * 0.72, 0.5], [chestW * 0.4, 0.78]]) {
+            const R = layer[0] * (0.8 + 0.3 * openP);
+            const g = ctx.createRadialGradient(cx, mouthY, 0, cx, mouthY, R);
+            g.addColorStop(0, `rgba(255, 248, 218, ${layer[1] * a})`);
+            g.addColorStop(0.5, `rgba(255, 205, 110, ${layer[1] * 0.5 * a})`);
+            g.addColorStop(1, 'rgba(255, 170, 40, 0)');
+            ctx.fillStyle = g;
             ctx.beginPath();
-            ctx.arc(cx, oy, R * 0.42, 0, Math.PI * 2);
+            ctx.arc(cx, mouthY, R, 0, Math.PI * 2);
             ctx.fill();
-            // 4방향 큰 별빛(흰빛)
-            ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * a})`;
-            this._star(ctx, cx, oy, R, R * 0.16);
-            // 대각 작은 별빛(금빛) — 45도 회전
+        }
+
+        // 갓레이 — 그라디언트(밝은 뿌리 → 투명 끝) 빛살, 블러로 부드럽게
+        const rays = 9;
+        for (let i = 0; i < rays; i++) {
+            const base = -Math.PI / 2 + (i - (rays - 1) / 2) * 0.22;
+            const ang = base + Math.sin(t * 1.5 + i) * 0.03;
+            const len = shaftH * (0.68 + 0.3 * Math.sin(t * 2.3 + i * 1.7));
+            const wid = 0.05 * (0.7 + 0.5 * Math.abs(Math.sin(t * 3 + i)));
+            const flick = (0.22 + 0.3 * (0.5 + 0.5 * Math.sin(t * 4 + i * 2))) * a;
+            const ex = cx + Math.cos(ang) * len;
+            const ey = mouthY + Math.sin(ang) * len;
+            const rg = ctx.createLinearGradient(cx, mouthY, ex, ey);
+            rg.addColorStop(0, `rgba(255, 242, 190, ${flick})`);
+            rg.addColorStop(1, 'rgba(255, 220, 130, 0)');
+            ctx.fillStyle = rg;
+            ctx.beginPath();
+            ctx.moveTo(cx, mouthY);
+            ctx.lineTo(cx + Math.cos(ang - wid) * len, mouthY + Math.sin(ang - wid) * len);
+            ctx.lineTo(cx + Math.cos(ang + wid) * len, mouthY + Math.sin(ang + wid) * len);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();  // 블러 해제
+
+        // 4) 떠오르는 금빛 티끌 — 빛기둥 안에서 반짝이며 상승(보물이 떠오르는 느낌)
+        const motes = 12;
+        for (let i = 0; i < motes; i++) {
+            const seed = Math.sin(i * 53.17) * 0.5;
+            const prog = (t * 0.45 + i / motes) % 1;
+            const mx = cx + seed * chestW * 0.7 * (0.4 + prog);   // 위로 갈수록 퍼짐
+            const my = mouthY - prog * shaftH;
+            const ma = Math.sin(prog * Math.PI) * a * 0.9;
+            const mr = 1.3 + 1.4 * (0.5 + 0.5 * Math.sin(t * 6 + i));
+            ctx.fillStyle = `rgba(255, 240, 180, ${ma})`;
+            ctx.beginPath();
+            ctx.arc(mx, my, mr, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 5) 떠오르는 보물 별(스파클) — 빛기둥 안에서 위로 상승
+        const riseP = clamp01((openP - 0.2) / 0.8);
+        if (riseP > 0) {
+            const oy = mouthY - 15 - shaftH * 0.5 * riseP;
+            const pulse = 0.75 + 0.25 * Math.sin(t * 9);
+            const R = (14 + 20 * riseP) * pulse;
+            const sa = 1 - riseP * 0.15;
+            // 소프트 후광(블러 그라디언트)
+            ctx.save();
+            ctx.filter = 'blur(4px)';
+            const sgl = ctx.createRadialGradient(cx, oy, 0, cx, oy, R * 1.1);
+            sgl.addColorStop(0, `rgba(255, 245, 205, ${0.85 * sa})`);
+            sgl.addColorStop(1, 'rgba(255, 210, 120, 0)');
+            ctx.fillStyle = sgl;
+            ctx.beginPath();
+            ctx.arc(cx, oy, R * 1.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * sa})`;
+            this._star(ctx, cx, oy, R, R * 0.15);
             ctx.save();
             ctx.translate(cx, oy);
             ctx.rotate(Math.PI / 4);
-            ctx.fillStyle = `rgba(255, 225, 140, ${0.7 * a})`;
-            this._star(ctx, 0, 0, R * 0.62, R * 0.12);
+            ctx.fillStyle = `rgba(255, 228, 150, ${0.7 * sa})`;
+            this._star(ctx, 0, 0, R * 0.6, R * 0.11);
             ctx.restore();
         }
 
-        // 반짝이 입자
+        // 6) 폭발 반짝이 입자 (열림 순간 분출)
         for (const p of this._sparks) {
             if (p.life <= 0) continue;
-            const a = clamp01(p.life * 2);
+            const pa = clamp01(p.life * 2);
             ctx.fillStyle = p.hot
-                ? `rgba(255, 255, 255, ${a})`
-                : `rgba(255, 215, 120, ${a})`;
+                ? `rgba(255, 255, 255, ${pa})`
+                : `rgba(255, 215, 120, ${pa})`;
             ctx.beginPath();
-            ctx.arc(cx + p.x, oy0 + p.y, p.size, 0, Math.PI * 2);
+            ctx.arc(cx + p.x, mouthY + p.y, p.size, 0, Math.PI * 2);
             ctx.fill();
         }
 
