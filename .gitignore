@@ -1,0 +1,10 @@
+# 임시 작업물 (테스트 스크립트, PIL/Playwright 실험물 — 커밋 대상 아님)
+scratchpad/
+
+# OS / 에디터 생성 파일
+.DS_Store
+Thumbs.db
+*.log
+
+# 로컬 설정 (민감정보 가능성)
+.claude/settings.local.json
